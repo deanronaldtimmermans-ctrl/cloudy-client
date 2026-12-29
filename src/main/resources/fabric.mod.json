@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "cloudyclient",
-  "version": "0.1.0",
-  "name": "Cloudy Client",
-  "description": "Visual menu for Cloudy SMP",
+  "version": "0.5.0",
+  "name": "BlxnK Client",
+  "description": "Visual client menu",
   "environment": "client",
   "entrypoints": { "client": ["net.cloudysmp.client.CloudyClient"] },
   "mixins": ["cloudyclient.mixins.json"],
