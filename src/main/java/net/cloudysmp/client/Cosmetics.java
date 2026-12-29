@@ -20,6 +20,7 @@ public final class Cosmetics {
         Minecraft mc = Minecraft.getInstance();
         var p = mc.player;
         boolean wings = Settings.on("Wings"), hat = Settings.on("China Hat"), halo = Settings.on("Halo");
+        if (p != null) KillFx.render(context);
         if (p == null || p.isInvisible() || p.isSpectator()) return;
         Effects3D.render(context, p);
         if (!(wings || hat || halo)) return;

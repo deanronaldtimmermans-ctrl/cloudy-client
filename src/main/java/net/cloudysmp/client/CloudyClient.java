@@ -50,6 +50,7 @@ public class CloudyClient implements ClientModInitializer {
             while (later.consumeClick()) Spotify.shift(2000);
         });
         Spotify.start();
+        KillFx.register();
         KeyMapping zoom = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.cloudyclient.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C,
                 KeyMapping.Category.MISC));

@@ -32,7 +32,7 @@ public final class Opt {
 
     static boolean isWidget(String name) {
         return switch (name) {
-            case "Info Box", "Watermark", "Module List", "Player Card", "Spotify Now Playing", "Spotify Lyrics", "Armor HUD",
+            case "Totem HUD", "Info Box", "Watermark", "Module List", "Player Card", "Spotify Now Playing", "Spotify Lyrics", "Armor HUD",
                     "Keystrokes", "Server Address" -> true;
             default -> false;
         };
@@ -41,7 +41,7 @@ public final class Opt {
     static boolean hasColor(String name) {
         if (isWidget(name) || isLine(name)) return true;
         if (name.endsWith("Warning") || name.equals("Break Reminder")) return true;
-        if (name.equals("Wings") || name.equals("China Hat") || name.equals("Halo") || in("Cool FX", name)) return true;
+        if (name.equals("Wings") || name.equals("China Hat") || name.equals("Halo") || in("Cool FX", name) || in("Kill Effects", name)) return true;
         return name.endsWith("Crosshair") || name.equals("Screen Frame");
     }
 
@@ -71,6 +71,9 @@ public final class Opt {
             out.add(percent("size", "Size", 50, 300, 100));
             out.add(percent("speed", "Speed", 0, 300, 100));
             if (name.equals("Black Hole")) out.add(new Setting("height", "Height", -150, 150, 10, 0, ""));
+        } else if (in("Kill Effects", name)) {
+            out.add(OPACITY);
+            out.add(percent("size", "Size", 50, 300, 100));
         } else if (name.equals("Custom Shield")) {
             out.add(new Setting("height", "Shield height (low = lower)", -80, 30, 2, -20, ""));
             out.add(percent("size", "Shield size", 30, 140, 100));

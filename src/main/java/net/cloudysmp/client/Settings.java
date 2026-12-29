@@ -22,16 +22,18 @@ public final class Settings {
         CATEGORIES.put("Items", new String[] {"God Apple Count", "Cobweb Count", "Ender Chest Count", "Shield Count", "Elytra Count", "Rocket Count", "Wind Charge Count", "Mace Count", "Chorus Count", "Golden Carrot Count", "Steak Count", "Potion Count", "Splash Potion Count", "Water Bucket Count", "Lava Bucket Count", "TNT Count", "Diamond Count", "Netherite Count", "Emerald Count", "Iron Count", "Gold Count", "Torch Count"});
         CATEGORIES.put("Info", new String[] {"FPS Counter", "Ping", "Coordinates", "Nether Coordinates", "Chunk Position", "Direction", "Dimension", "Light Level", "Server Address", "Players Online", "Clock", "Play Time", "World Day", "Speed Meter", "Top Speed", "Distance Walked", "Memory Usage", "Hunger and Saturation", "Health Number", "Armor Points", "XP Level", "Attack Cooldown", "Air Supply", "Fall Distance", "Movement State", "Empty Slots", "Selected Slot", "Held Item Name", "Offhand Item Name"});
         CATEGORIES.put("Gear", new String[] {"Armor Status", "Held Item Durability", "Offhand Durability", "Keystrokes", "Low Armor Warning", "Low Health Warning", "Low Food Warning", "No Totem Warning", "Void Warning", "Break Reminder"});
+        CATEGORIES.put("Kill Effects", new String[] {"Kill Lightning", "Kill Burst", "Kill Soul"});
         CATEGORIES.put("World", new String[] {"Zoom", "World Rain", "No Rain", "No View Bobbing"});
         CATEGORIES.put("Crosshair", new String[] {"Dot Crosshair", "Plus Crosshair", "Box Crosshair", "Big Crosshair", "Green Crosshair", "Purple Crosshair", "Red Crosshair"});
         CATEGORIES.put("Effects", new String[] {"Rain Overlay", "Snow Overlay", "Fireflies", "Falling Leaves", "Confetti", "Purple Tint", "Blue Tint", "Warm Tint", "Night Tint", "Cinematic Bars", "Screen Frame"});
-        CATEGORIES.put("HUD", new String[] {"Watermark", "Info Box", "Module List", "Player Card"});
+        CATEGORIES.put("HUD", new String[] {"Totem HUD", "Watermark", "Info Box", "Module List", "Player Card"});
         CATEGORIES.put("Style", new String[] {"Purple Text", "Blue Text", "Green Text", "Yellow Text", "Rainbow Text", "No HUD Background", "HUD On Right", "Anti-Leak"});
         for (String[] names : CATEGORIES.values()) {
             for (String name : names) ON.put(name, false);
         }
         ON.put("Module List", true);
         ON.put("Watermark", true);
+        ON.put("Totem HUD", true);
     }
 
     // extra choices such as theme and widget positions

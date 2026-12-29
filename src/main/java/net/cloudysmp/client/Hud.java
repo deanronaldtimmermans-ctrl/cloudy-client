@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 // every movable box on the screen
 public final class Hud {
@@ -96,7 +97,7 @@ public final class Hud {
 
     public static final List<Widget> WIDGETS = List.of(
             new Mark(), new Info(), new Modules(), new SpotifyCard(), new Lyrics(), new Armor(), new Keys(),
-            new Server(), new PlayerCard());
+            new Server(), new PlayerCard(), new Totems());
 
     public static void draw(GuiGraphicsExtractor g, Minecraft mc, boolean editing) {
         if (mc.player == null) return;
@@ -366,6 +367,49 @@ public final class Hud {
             g.pose().scale(small, small);
             Theme.text(g, mc.font, label, -mc.font.width(label) / 2, -4, color());
             g.pose().popMatrix();
+        }
+    }
+
+    // totem picture and how many you carry, just above the XP level
+    private static final class Totems extends Widget {
+        private ItemStack icon;
+        private int total;
+
+        Totems() {
+            super("totem", "Totem HUD", 0.5, 0.8);
+        }
+
+        @Override
+        boolean measure(Minecraft mc) {
+            if (!Settings.on("Totem HUD")) return false;
+            total = 0;
+            for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+                ItemStack stack = mc.player.getInventory().getItem(i);
+                if (stack.is(Items.TOTEM_OF_UNDYING)) total += stack.getCount();
+            }
+            w = 18;
+            h = 17;
+            return true;
+        }
+
+        @Override
+        void place(int screenW, int screenH) {
+            super.place(screenW, screenH);
+            // until you drag it, sit exactly over the level number
+            if (Settings.get("w.totem.x", null) == null) {
+                x = (screenW - shownW()) / 2;
+                y = screenH - 36 - shownH();
+            }
+        }
+
+        @Override
+        void draw(GuiGraphicsExtractor g, Minecraft mc) {
+            if (icon == null) icon = new ItemStack(Items.TOTEM_OF_UNDYING);
+            g.item(icon, x + 1, y);
+            String text = String.valueOf(total);
+            // drawn after the picture, a little to the right of its corner
+            Theme.text(g, mc.font, "\u00a7l" + text, x + 19 - mc.font.width(text), y + 9,
+                    total == 0 ? 0xFFFF5555 : color());
         }
     }
 

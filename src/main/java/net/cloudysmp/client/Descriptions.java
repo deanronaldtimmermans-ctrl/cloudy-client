@@ -83,6 +83,10 @@ public final class Descriptions {
         TEXT.put("Module List", "Active features, top right");
         TEXT.put("Player Card", "Your name and health");
         TEXT.put("HUD", "Screen widgets");
+        TEXT.put("Kill Lightning", "Lightning when you kill");
+        TEXT.put("Kill Burst", "Sparks explode on a kill");
+        TEXT.put("Kill Soul", "Rings float up on a kill");
+        TEXT.put("Kill Effects", "Shows on kills");
         TEXT.put("Black Hole", "A black hole behind you");
         TEXT.put("Tornado", "Wind spinning around you");
         TEXT.put("Orbit Orbs", "Glowing balls circle you");
@@ -90,6 +94,7 @@ public final class Descriptions {
         TEXT.put("Galaxy", "A spiral under your feet");
         TEXT.put("Cool FX", "3D effects");
         TEXT.put("Custom Shield", "Move or shrink your shield");
+        TEXT.put("Totem HUD", "Totems left, above XP");
         TEXT.put("Watermark", "BlxnK tag, top left");
         TEXT.put("Info Box", "FPS, ping and more");
         TEXT.put("Wings", "Wings on your back, press F5");
