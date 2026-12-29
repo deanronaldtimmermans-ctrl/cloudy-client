@@ -10,18 +10,10 @@ import net.minecraft.world.phys.Vec3;
 
 // solid wings, hat and halo drawn on your own player, only you can see them
 public final class Cosmetics {
-    // wing shapes in blocks: {out, up} for four corners, then top and bottom color
-    private static final double[][][] WING = {
-        {{0.02, 0.05}, {0.35, 0.42}, {0.42, 0.30}, {0.06, -0.08}},
-        {{0.35, 0.42}, {0.80, 0.62}, {0.82, 0.46}, {0.42, 0.30}},
-        {{0.80, 0.62}, {1.25, 0.60}, {1.10, 0.46}, {0.82, 0.46}},
-        {{1.10, 0.47}, {1.25, 0.60}, {1.22, 0.14}, {1.08, 0.24}},
-        {{0.91, 0.47}, {1.09, 0.48}, {0.99, -0.02}, {0.88, 0.12}},
-        {{0.72, 0.44}, {0.90, 0.48}, {0.76, -0.14}, {0.67, 0.02}},
-        {{0.53, 0.35}, {0.72, 0.45}, {0.53, -0.22}, {0.45, -0.04}},
-        {{0.32, 0.22}, {0.53, 0.36}, {0.31, -0.26}, {0.25, -0.08}},
-        {{0.10, 0.06}, {0.33, 0.23}, {0.13, -0.25}, {0.07, -0.10}}
-    };
+    // feather layers, long ones first: {count, length, width}
+    private static final double[][] LAYERS = {{22, 1.0, 0.17}, {19, 0.66, 0.16}, {16, 0.36, 0.14}};
+    private static final int[] COLORS = {0xE0CD8CF5, 0xE0DAB2FA, 0xEBF0E4FF};
+    private static final int EDGE = 0xD8FFFFFF;
 
     public static void render(LevelRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
@@ -52,22 +44,65 @@ public final class Cosmetics {
 
     private static void wings(PoseStack.Pose matrix, VertexConsumer out, Vec3 feet, double yaw,
             boolean sneaking, double time) {
-        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
-        double rx = -Math.cos(yaw), rz = -Math.sin(yaw);
-        double flap = 0.5 + 0.28 * Math.sin(time * 3.2);
-        double height = sneaking ? 0.98 : 1.18;
-        double depth = sneaking ? 0.3 : 0.16;
+        double flap = 0.28 + 0.16 * Math.sin(time * 2.6);
         for (int side = -1; side <= 1; side += 2) {
-            for (int i = 0; i < WING.length; i++) {
-                for (int c = 0; c < 4; c++) {
-                    double u = WING[i][c][0], v = WING[i][c][1];
-                    double sideways = side * (0.04 + u * Math.cos(flap));
-                    double back = depth + u * Math.sin(flap) + i * 0.002;
-                    int color = v > 0.3 ? 0xF5FFFFFF : v > 0.05 ? 0xF0D9C2FF : 0xE8A45CF5;
-                    out.addVertex(matrix, (float) (feet.x + rx * sideways - fx * back), (float) (feet.y + height + v),
-                            (float) (feet.z + rz * sideways - fz * back)).setColor(color);
+            Wing wing = new Wing(matrix, out, feet.x, feet.y + (sneaking ? 0.95 : 1.15), feet.z,
+                    yaw, side, flap, sneaking ? 0.3 : 0.16);
+            for (int layer = 0; layer < LAYERS.length; layer++) {
+                int count = (int) LAYERS[layer][0];
+                for (int i = 0; i < count; i++) {
+                    feather(wing, i / (count - 1.0), LAYERS[layer][1], LAYERS[layer][2],
+                            layer * 0.014 + i * 0.0005, COLORS[layer]);
                 }
             }
+        }
+    }
+
+    // one pointed feather hanging from the curved top bone, t goes from the back (0) to the tip (1)
+    private static void feather(Wing wing, double t, double size, double width, double depth, int color) {
+        double r = 1 - t;
+        double x = r * r * 0.05 + 2 * r * t * 0.55 + t * t * 1.75;
+        double y = r * r * 0.08 + 2 * r * t * 0.85 + t * t * 0.70;
+        double angle = Math.toRadians(4 + 84 * Math.pow(t, 1.4));
+        double length = (0.78 + 0.22 * Math.sin(t * Math.PI) - 0.38 * t * t) * size;
+        double dx = Math.sin(angle), dy = -Math.cos(angle);
+        double px = -dy * width / 2, py = dx * width / 2;
+        double mx = x + dx * length * 0.72, my = y + dy * length * 0.72;
+        double[] a = {x + px, y + py}, b = {mx + px, my + py}, tip = {x + dx * length, y + dy * length};
+        double[] c = {mx - px, my - py}, d = {x - px, y - py};
+
+        wing.quad(a, b, c, d, depth, color);
+        wing.quad(b, tip, tip, c, depth, color);
+        for (double lift : new double[] {0.002, -0.002}) { // white outline, seen from both sides
+            wing.edge(a, b, depth + lift);
+            wing.edge(b, tip, depth + lift);
+            wing.edge(tip, c, depth + lift);
+        }
+    }
+
+    private record Wing(PoseStack.Pose matrix, VertexConsumer out, double x, double y, double z,
+            double yaw, int side, double flap, double behind) {
+        void vertex(double[] point, double depth, int color) {
+            double sideways = side * (0.06 + point[0] * Math.cos(flap));
+            double back = behind + point[0] * Math.sin(flap) + depth;
+            double px = x - Math.cos(yaw) * sideways + Math.sin(yaw) * back;
+            double pz = z - Math.sin(yaw) * sideways - Math.cos(yaw) * back;
+            out.addVertex(matrix, (float) px, (float) (y + point[1]), (float) pz).setColor(color);
+        }
+
+        void quad(double[] a, double[] b, double[] c, double[] d, double depth, int color) {
+            vertex(a, depth, color);
+            vertex(b, depth, color);
+            vertex(c, depth, color);
+            vertex(d, depth, color);
+        }
+
+        void edge(double[] from, double[] to, double depth) {
+            double dx = to[0] - from[0], dy = to[1] - from[1];
+            double long_ = Math.max(1.0E-4, Math.sqrt(dx * dx + dy * dy));
+            double[] side1 = {from[0] - dy / long_ * 0.008, from[1] + dx / long_ * 0.008};
+            double[] side2 = {to[0] - dy / long_ * 0.008, to[1] + dx / long_ * 0.008};
+            quad(from, to, side2, side1, depth, EDGE);
         }
     }
 
