@@ -80,9 +80,9 @@ public final class Descriptions {
         TEXT.put("No HUD Background", "Removes boxes behind text");
         TEXT.put("Spotify Now Playing", "Shows your current song");
         TEXT.put("Spotify Lyrics", "Lyrics, arrow keys to sync");
-        TEXT.put("Wings", "Particle wings, press F5");
-        TEXT.put("China Hat", "Particle hat, press F5");
-        TEXT.put("Halo", "Ring over your head, press F5");
+        TEXT.put("Wings", "Wings on your back, press F5");
+        TEXT.put("China Hat", "Hat on your head, press F5");
+        TEXT.put("Halo", "Halo on your head, press F5");
         TEXT.put("Armor HUD", "Armor icons on screen");
         TEXT.put("HUD On Right", "Moves text right");
         TEXT.put("Anti-Leak", "Hides coords and IP");

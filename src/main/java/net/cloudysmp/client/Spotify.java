@@ -161,29 +161,54 @@ public final class Spotify {
             g.text(font, top, x + 18, 8, 0xFFFFFFFF);
             g.text(font, below, x + 18, 19, 0xFF9A9AA2);
         }
-        if (Settings.on("Spotify Lyrics")) {
-            List<Line> now = lines;
-            String current = status;
-            String next = "";
-            if (!now.isEmpty()) {
-                long at = position();
-                current = "...";
-                next = now.get(0).text();
-                for (int i = 0; i < now.size(); i++) {
-                    if (now.get(i).time() > at) break;
-                    current = now.get(i).text();
-                    next = i + 1 < now.size() ? now.get(i + 1).text() : "";
-                }
-            }
-            centered(g, font, current, width / 2, height - 80, 0xFFFFFFFF);
-            centered(g, font, next, width / 2, height - 68, 0xFF9A9AA2);
-        }
+        if (Settings.on("Spotify Lyrics")) lyrics(g, font, width, height);
     }
 
-    private static void centered(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color) {
-        if (text.isEmpty()) return;
-        int w = font.width(text);
-        g.fill(x - w / 2 - 3, y - 2, x + w / 2 + 3, y + 10, 0x90000000);
-        g.text(font, text, x - w / 2, y, color);
+    private static String shownLine = "";
+    private static long changedAt;
+
+    // previous line, current line and next line in one soft panel
+    private static void lyrics(GuiGraphicsExtractor g, Font font, int width, int height) {
+        List<Line> now = lines;
+        String before = "", current = status, after = "";
+        float progress = 0;
+        if (!now.isEmpty()) {
+            long at = position();
+            int index = -1;
+            for (int i = 0; i < now.size() && now.get(i).time() <= at; i++) index = i;
+            current = index < 0 ? "" : now.get(index).text();
+            before = index > 0 ? now.get(index - 1).text() : "";
+            after = index + 1 < now.size() ? now.get(index + 1).text() : "";
+            if (index >= 0 && index + 1 < now.size()) {
+                long start = now.get(index).time(), end = now.get(index + 1).time();
+                progress = Math.min(1.0F, (at - start) / (float) Math.max(1, end - start));
+            }
+            if (current.isEmpty()) current = "\u266a \u266a \u266a";
+        }
+        if (current.isEmpty()) return;
+        if (!current.equals(shownLine)) {
+            shownLine = current;
+            changedAt = System.currentTimeMillis();
+        }
+        float fade = Math.min(1.0F, (System.currentTimeMillis() - changedAt) / 250.0F);
+
+        int w = Math.min(240, width - 20);
+        int x = (width - w) / 2;
+        int y = height - 108;
+        g.fill(x + 2, y, x + w - 2, y + 48, 0xB0080809);
+        g.fill(x, y + 2, x + 2, y + 46, 0xB0080809);
+        g.fill(x + w - 2, y + 2, x + w, y + 46, 0xB0080809);
+        line(g, font, before, width / 2, y + 5, w - 16, 0x70FFFFFF);
+        int alpha = 80 + (int) (175 * fade);
+        line(g, font, "\u00a7l" + current, width / 2, y + 19 + (int) ((1 - fade) * 4), w - 16,
+                (alpha << 24) | 0xFFFFFF);
+        line(g, font, after, width / 2, y + 33, w - 16, 0x70FFFFFF);
+        g.fill(x + 8, y + 45, x + w - 8, y + 46, 0x30FFFFFF);
+        g.fill(x + 8, y + 45, x + 8 + (int) ((w - 16) * progress), y + 46, 0xFF1DB954);
+    }
+
+    private static void line(GuiGraphicsExtractor g, Font font, String text, int middle, int y, int max, int color) {
+        if (font.width(text) > max) text = font.plainSubstrByWidth(text, max - font.width("...")) + "...";
+        g.text(font, text, middle - font.width(text) / 2, y, color);
     }
 }

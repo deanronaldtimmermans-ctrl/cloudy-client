@@ -9,6 +9,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -37,7 +38,7 @@ public class CloudyClient implements ClientModInitializer {
                 if (mc.gui.screen() == null) mc.gui.setScreen(new MenuScreen());
             }
         });
-        ClientTickEvents.END_CLIENT_TICK.register(Cosmetics::tick);
+        LevelRenderEvents.COLLECT_SUBMITS.register(Cosmetics::render);
         KeyMapping earlier = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.cloudyclient.lyrics_back", InputConstants.Type.KEYBOARD, InputConstants.KEY_LEFT,
                 KeyMapping.Category.MISC));
