@@ -37,6 +37,18 @@ public class CloudyClient implements ClientModInitializer {
                 if (mc.gui.screen() == null) mc.gui.setScreen(new MenuScreen());
             }
         });
+        ClientTickEvents.END_CLIENT_TICK.register(Cosmetics::tick);
+        KeyMapping earlier = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.cloudyclient.lyrics_back", InputConstants.Type.KEYBOARD, InputConstants.KEY_LEFT,
+                KeyMapping.Category.MISC));
+        KeyMapping later = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.cloudyclient.lyrics_forward", InputConstants.Type.KEYBOARD, InputConstants.KEY_RIGHT,
+                KeyMapping.Category.MISC));
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (earlier.consumeClick()) Spotify.shift(-2000);
+            while (later.consumeClick()) Spotify.shift(2000);
+        });
+        Spotify.start();
         KeyMapping zoom = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.cloudyclient.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C,
                 KeyMapping.Category.MISC));
@@ -81,7 +93,6 @@ public class CloudyClient implements ClientModInitializer {
         if (on("Direction")) lines.add("Facing " + p.getDirection().getName());
         if (on("Dimension")) lines.add(level.dimension() == Level.NETHER ? "Nether" : level.dimension() == Level.END ? "The End" : "Overworld");
         if (on("Light Level")) lines.add("Light " + level.getMaxLocalRawBrightness(p.blockPosition()));
-        if (on("Server Address") && mc.getCurrentServer() != null) lines.add(hide ? "IP hidden" : mc.getCurrentServer().ip);
         if (on("Players Online") && mc.getConnection() != null) lines.add("Online " + mc.getConnection().getOnlinePlayers().size());
         if (on("Clock")) lines.add(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
         long minutes = (now - STARTED) / 60000;
@@ -161,14 +172,26 @@ public class CloudyClient implements ClientModInitializer {
         int color = on("Rainbow Text") ? 0xFF000000 | java.awt.Color.HSBtoRGB((now % 3000) / 3000.0F, 0.6F, 1.0F)
                 : on("Purple Text") ? 0xFFB57BFF : on("Blue Text") ? 0xFF5CC8FF
                 : on("Green Text") ? 0xFF6BFF7A : on("Yellow Text") ? 0xFFFFE14D : 0xFFFFFFFF;
+        int first = 6;
+        if (on("Server Address") && mc.getCurrentServer() != null) {
+            String ip = hide ? "Server hidden" : mc.getCurrentServer().ip;
+            int boxWidth = 36 + mc.font.width(ip);
+            int bx = on("HUD On Right") ? w - 6 - boxWidth : 6;
+            if (!on("No HUD Background")) g.fill(bx - 3, 3, bx + boxWidth + 3, 33, 0x90000000);
+            ServerIcon.draw(g, mc.font, bx, 6, hide);
+            g.text(mc.font, ip, bx + 30, 14, 0xFFFFFFFF);
+            first = 38;
+        }
+        Spotify.draw(g, mc.font, w, h);
+        if (on("Armor HUD")) armorHud(g, mc, p, w, h);
         // second column when the list gets too tall
-        int perColumn = Math.max(1, (h - 12) / 11);
+        int perColumn = Math.max(1, (h - first - 6) / 11);
         for (int i = 0; i < lines.size(); i++) {
             String text = lines.get(i);
             int column = i / perColumn;
             int x = on("HUD On Right") ? w - 6 - mc.font.width(text) - column * 110 : 6 + column * 110;
-            int y = 6 + (i % perColumn) * 11;
-            if (on("Clean HUD Background")) g.fill(x - 3, y - 2, x + 3 + mc.font.width(text), y + 9, 0x90000000);
+            int y = first + (i % perColumn) * 11;
+            if (!on("No HUD Background")) g.fill(x - 3, y - 2, x + 3 + mc.font.width(text), y + 9, 0x90000000);
             g.text(mc.font, text, x, y, color);
         }
 
@@ -231,6 +254,24 @@ public class CloudyClient implements ClientModInitializer {
         } else if (normalRain != null) {
             mc.level.setRainLevel(normalRain);
             normalRain = null;
+        }
+    }
+
+    private static void armorHud(GuiGraphicsExtractor g, Minecraft mc, LocalPlayer p, int w, int h) {
+        EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        int y = h / 2 - 40;
+        for (EquipmentSlot slot : slots) {
+            ItemStack stack = p.getItemBySlot(slot);
+            if (stack.isEmpty()) continue;
+            if (!on("No HUD Background")) g.fill(w - 52, y - 1, w - 2, y + 18, 0x90000000);
+            g.item(stack, w - 20, y);
+            if (stack.isDamageableItem()) {
+                int left = percent(stack);
+                String text = left + "%";
+                int color = left > 50 ? 0xFF6BFF7A : left > 20 ? 0xFFFFE14D : 0xFFFF5555;
+                g.text(mc.font, text, w - 23 - mc.font.width(text), y + 5, color);
+            }
+            y += 20;
         }
     }
 

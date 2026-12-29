@@ -22,7 +22,7 @@ public final class Descriptions {
         TEXT.put("Direction", "Where you face");
         TEXT.put("Dimension", "Current dimension");
         TEXT.put("Light Level", "Light where you stand");
-        TEXT.put("Server Address", "Server IP");
+        TEXT.put("Server Address", "Server picture and IP");
         TEXT.put("Players Online", "Online players");
         TEXT.put("Clock", "Real time");
         TEXT.put("Play Time", "Time since start");
@@ -77,7 +77,13 @@ public final class Descriptions {
         TEXT.put("Green Text", "Green HUD text");
         TEXT.put("Yellow Text", "Yellow HUD text");
         TEXT.put("Rainbow Text", "Changing colors");
-        TEXT.put("Clean HUD Background", "Boxes behind text");
+        TEXT.put("No HUD Background", "Removes boxes behind text");
+        TEXT.put("Spotify Now Playing", "Shows your current song");
+        TEXT.put("Spotify Lyrics", "Lyrics, arrow keys to sync");
+        TEXT.put("Wings", "Particle wings, press F5");
+        TEXT.put("China Hat", "Particle hat, press F5");
+        TEXT.put("Halo", "Ring over your head, press F5");
+        TEXT.put("Armor HUD", "Armor icons on screen");
         TEXT.put("HUD On Right", "Moves text right");
         TEXT.put("Anti-Leak", "Hides coords and IP");
         TEXT.put("Totem Count", "Counts your totem");

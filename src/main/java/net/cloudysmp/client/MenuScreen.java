@@ -2,6 +2,8 @@ package net.cloudysmp.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -9,38 +11,40 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public class MenuScreen extends Screen {
-    private static final int CARD = 34;
-    private static final int STEP = 40;
-    private static final int TOP = 46;
+    private static final int ROW = 24;
+    private static final int STEP = 26;
+    private static final int TOP = 60;
 
-    private static String category; // null = home
     private String query = "";
-    private int scroll; // rows
-    private EditBox search;
+    private static int scroll; // rows
 
     public MenuScreen() {
         super(Component.literal("BlxnK Client"));
     }
 
-    private int panelWidth() {
-        return Math.min(380, width - 12);
+    // the menu is a square in the middle of the screen
+    private int size() {
+        return Math.max(150, Math.min(230, Math.min(width, height) - 12));
     }
 
     private int left() {
-        return (width - panelWidth()) / 2;
+        return (width - size()) / 2;
+    }
+
+    private int top() {
+        return (height - size()) / 2;
     }
 
     private int rows() {
-        return Math.max(1, (height - TOP - 12) / STEP);
+        return Math.max(1, (size() - TOP - 4) / STEP);
     }
 
     @Override
     protected void init() {
-        int searchWidth = panelWidth() * 2 / 5;
-        search = new EditBox(font, left() + panelWidth() - searchWidth + 2, 20, searchWidth - 16, 12,
+        EditBox search = new EditBox(font, left() + 16, top() + 42, size() - 32, 12,
                 Component.literal("Search"));
         search.setBordered(false);
-        search.setHint(Component.literal("Search..."));
+        search.setHint(Component.literal("Type to search..."));
         search.setValue(query);
         search.setResponder(text -> {
             query = text;
@@ -50,58 +54,68 @@ public class MenuScreen extends Screen {
         setInitialFocus(search);
     }
 
+    // feature names, with "#Category" in front of each group
     private List<String> entries() {
         List<String> list = new ArrayList<>();
-        if (!query.isEmpty()) {
-            for (String name : Settings.ON.keySet()) {
-                if (name.toLowerCase().contains(query.toLowerCase())) list.add(name);
+        for (Map.Entry<String, String[]> group : Settings.CATEGORIES.entrySet()) {
+            boolean header = false;
+            for (String name : group.getValue()) {
+                if (!name.toLowerCase().contains(query.toLowerCase())) continue;
+                if (!header) list.add("#" + group.getKey());
+                header = true;
+                list.add(name);
             }
-        } else if (category != null) {
-            list.addAll(List.of(Settings.CATEGORIES.get(category)));
-        } else {
-            list.addAll(Settings.CATEGORIES.keySet());
         }
         return list;
     }
 
-    private boolean home() {
-        return query.isEmpty() && category == null;
+    private int maxScroll() {
+        return Math.max(0, entries().size() - rows());
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        int x = left();
-        int w = panelWidth();
-        round(g, x - 6, 4, w + 12, height - 8, 0xF2080809, 0xF2080809);
+        int x = left(), y = top(), size = size();
+        round(g, x, y, size, size, 0xF5080809, 0xF5080809);
 
-        if (!home()) g.text(font, "<", x + 4, 20, 0xFFB8B8BE);
-        String title = !query.isEmpty() ? "Search" : category == null ? "BlxnK Client" : category;
-        String below = !query.isEmpty() ? "All features"
-                : category == null ? "Pick a category" : Descriptions.TEXT.get(category);
-        g.text(font, "\u00a7l" + title, x + 18, 14, 0xFFFFFFFF);
-        g.text(font, below, x + 18, 27, 0xFF8E8E96);
-
-        int searchWidth = w * 2 / 5;
-        round(g, x + w - searchWidth - 8, 13, searchWidth + 8, 24, 0xFF171718, 0xFF171718);
+        var server = Minecraft.getInstance().getCurrentServer();
+        boolean hide = Settings.on("Anti-Leak");
+        ServerIcon.draw(g, font, x + 8, y + 8, hide);
+        g.text(font, "\u00a7lBlxnK Client", x + 38, y + 10, 0xFFFFFFFF);
+        String ip = server == null ? "Singleplayer" : hide ? "IP hidden" : server.ip;
+        g.text(font, font.plainSubstrByWidth(ip, size - 46), x + 38, y + 22, 0xFFB57BFF);
+        round(g, x + 8, y + 37, size - 16, 18, 0xFF171718, 0xFF171718);
 
         List<String> list = entries();
-        int cardWidth = (w - 6) / 2;
-        for (int i = scroll * 2; i < Math.min(list.size(), (scroll + rows()) * 2); i++) {
+        scroll = Math.max(0, Math.min(maxScroll(), scroll));
+        for (int i = scroll; i < Math.min(list.size(), scroll + rows()); i++) {
             String name = list.get(i);
-            int slot = i - scroll * 2;
-            int cx = x + (slot % 2) * (cardWidth + 6);
-            int cy = TOP + (slot / 2) * STEP;
-            boolean active = !home() && Settings.on(name);
-            boolean hover = inside(mouseX, mouseY, cx, cy, cardWidth, CARD);
-            if (active) {
-                round(g, cx, cy, cardWidth, CARD, 0xFFB44CF0, 0xFF861ACB);
-            } else {
-                int color = hover ? 0xFF1F1F23 : 0xFF151517;
-                round(g, cx, cy, cardWidth, CARD, color, color);
+            int ry = y + TOP + (i - scroll) * STEP;
+            if (name.startsWith("#")) {
+                g.text(font, "\u00a7l" + name.substring(1), x + 10, ry + 12, 0xFFB57BFF);
+                g.fill(x + 10, ry + 22, x + size - 14, ry + 23, 0xFF2A2346);
+                continue;
             }
-            g.text(font, font.plainSubstrByWidth("\u00a7l" + name, cardWidth - 14), cx + 8, cy + 7, 0xFFFFFFFF);
-            g.text(font, font.plainSubstrByWidth(Descriptions.TEXT.get(name), cardWidth - 14), cx + 8, cy + 20,
+            boolean active = Settings.on(name);
+            boolean hover = inside(mouseX, mouseY, x + 8, ry, size - 20, ROW);
+            if (active) {
+                round(g, x + 8, ry, size - 20, ROW, 0xFFB44CF0, 0xFF861ACB);
+            } else {
+                int color = hover ? 0xFF222227 : 0xFF151517;
+                round(g, x + 8, ry, size - 20, ROW, color, color);
+            }
+            g.text(font, name, x + 14, ry + 3, 0xFFFFFFFF);
+            g.text(font, font.plainSubstrByWidth(Descriptions.TEXT.get(name), size - 58), x + 14, ry + 14,
                     active ? 0xFFEBD6FF : 0xFF8E8E96);
+            g.text(font, active ? "ON" : "OFF", x + size - 36, ry + 8, active ? 0xFFFFFFFF : 0xFF66666E);
+        }
+
+        // scroll bar
+        if (maxScroll() > 0) {
+            int track = rows() * STEP - 2;
+            int bar = Math.max(12, track * rows() / list.size());
+            int by = y + TOP + (track - bar) * scroll / maxScroll();
+            g.fill(x + size - 8, by, x + size - 5, by + bar, 0xFF861ACB);
         }
         super.extractRenderState(g, mouseX, mouseY, delta);
     }
@@ -133,27 +147,12 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double mx = event.x();
-        double my = event.y();
-        if (!home() && inside(mx, my, left() - 4, 10, 20, 28)) {
-            category = null;
-            scroll = 0;
-            search.setValue("");
-            return true;
-        }
         List<String> list = entries();
-        int cardWidth = (panelWidth() - 6) / 2;
-        for (int i = scroll * 2; i < Math.min(list.size(), (scroll + rows()) * 2); i++) {
-            int slot = i - scroll * 2;
-            int cx = left() + (slot % 2) * (cardWidth + 6);
-            int cy = TOP + (slot / 2) * STEP;
-            if (!inside(mx, my, cx, cy, cardWidth, CARD)) continue;
-            if (home()) {
-                category = list.get(i);
-                scroll = 0;
-            } else {
-                Settings.toggle(list.get(i));
-            }
+        for (int i = scroll; i < Math.min(list.size(), scroll + rows()); i++) {
+            String name = list.get(i);
+            int ry = top() + TOP + (i - scroll) * STEP;
+            if (name.startsWith("#") || !inside(event.x(), event.y(), left() + 8, ry, size() - 20, ROW)) continue;
+            Settings.toggle(name);
             return true;
         }
         return super.mouseClicked(event, doubleClick);
@@ -161,8 +160,7 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int max = Math.max(0, (entries().size() + 1) / 2 - rows());
-        scroll = Math.max(0, Math.min(max, scroll - (int) Math.signum(scrollY)));
+        scroll = Math.max(0, Math.min(maxScroll(), scroll - 2 * (int) Math.signum(scrollY)));
         return true;
     }
 
