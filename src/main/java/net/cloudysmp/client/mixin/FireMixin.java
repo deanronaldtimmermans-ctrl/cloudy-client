@@ -2,6 +2,7 @@ package net.cloudysmp.client.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.cloudysmp.client.Opt;
 import net.cloudysmp.client.Settings;
 import net.minecraft.client.renderer.ScreenEffectRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,7 +15,7 @@ public class FireMixin {
     @Inject(method = "submitFire", at = @At("HEAD"))
     private static void cloudy$start(CallbackInfo ci, @Local(argsOnly = true) PoseStack pose) {
         pose.pushPose();
-        if (Settings.on("Low Fire")) pose.translate(0.0F, -0.3F, 0.0F);
+        if (Settings.on("Low Fire")) pose.translate(0.0F, Opt.get("Low Fire", "height") / 100.0F, 0.0F);
     }
 
     @Inject(method = "submitFire", at = @At("RETURN"))

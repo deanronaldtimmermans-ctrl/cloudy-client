@@ -21,14 +21,14 @@ public final class ServerIcon {
             pixels = read(data);
         }
         if (data == null || pixels == null) {
-            g.fill(x, y, x + SIZE, y + SIZE, 0xFF861ACB);
-            g.text(font, "B", x + 9, y + 8, 0xFFFFFFFF);
+            Theme.fill(g, x, y, x + SIZE, y + SIZE, 0xFF861ACB);
+            Theme.text(g, font, "B", x + 9, y + 8, 0xFFFFFFFF);
             return;
         }
         for (int py = 0; py < SIZE; py++) {
             for (int px = 0; px < SIZE; px++) {
                 int color = pixels[py * SIZE + px];
-                if ((color >>> 24) != 0) g.fill(x + px, y + py, x + px + 1, y + py + 1, color);
+                if ((color >>> 24) != 0) Theme.fill(g, x + px, y + py, x + px + 1, y + py + 1, color);
             }
         }
     }

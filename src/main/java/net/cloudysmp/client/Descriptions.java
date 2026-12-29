@@ -7,7 +7,7 @@ public final class Descriptions {
     public static final Map<String, String> TEXT = new HashMap<>();
 
     static {
-        TEXT.put("Low Fire", "Fire sits lower on screen");
+        TEXT.put("Low Fire", "Move the fire up or down");
         TEXT.put("Small Items", "Held items further away");
         TEXT.put("Low Hands and Shield", "Lower hands and shield");
         TEXT.put("Zoom", "Hold C to zoom");
@@ -83,6 +83,15 @@ public final class Descriptions {
         TEXT.put("Module List", "Active features, top right");
         TEXT.put("Player Card", "Your name and health");
         TEXT.put("HUD", "Screen widgets");
+        TEXT.put("Black Hole", "A black hole behind you");
+        TEXT.put("Tornado", "Wind spinning around you");
+        TEXT.put("Orbit Orbs", "Glowing balls circle you");
+        TEXT.put("Energy Rings", "Rings moving up and down");
+        TEXT.put("Galaxy", "A spiral under your feet");
+        TEXT.put("Cool FX", "3D effects");
+        TEXT.put("Custom Shield", "Move or shrink your shield");
+        TEXT.put("Watermark", "BlxnK tag, top left");
+        TEXT.put("Info Box", "FPS, ping and more");
         TEXT.put("Wings", "Wings on your back, press F5");
         TEXT.put("China Hat", "Hat on your head, press F5");
         TEXT.put("Halo", "Halo on your head, press F5");

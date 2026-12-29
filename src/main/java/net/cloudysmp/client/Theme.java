@@ -27,14 +27,26 @@ public final class Theme {
         return LIGHT[i];
     }
 
+    // set while a HUD widget draws, so its opacity applies to everything
+    static float opacity = 1.0F;
+
+    static void fill(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
+        g.fill(x1, y1, x2, y2, Opt.fade(color, opacity));
+    }
+
+    static void text(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, String text, int x, int y,
+            int color) {
+        g.text(font, text, x, y, Opt.fade(color, opacity));
+    }
+
     // rounded box
     public static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         int[] corner = {4, 2, 1, 1};
         for (int row = 0; row < Math.min(corner.length, h / 2); row++) {
-            g.fill(x + corner[row], y + row, x + w - corner[row], y + row + 1, color);
-            g.fill(x + corner[row], y + h - row - 1, x + w - corner[row], y + h - row, color);
+            fill(g, x + corner[row], y + row, x + w - corner[row], y + row + 1, color);
+            fill(g, x + corner[row], y + h - row - 1, x + w - corner[row], y + h - row, color);
         }
         int edge = Math.min(corner.length, h / 2);
-        g.fill(x, y + edge, x + w, y + h - edge, color);
+        fill(g, x, y + edge, x + w, y + h - edge, color);
     }
 }

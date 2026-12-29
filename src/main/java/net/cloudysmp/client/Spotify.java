@@ -34,7 +34,7 @@ public final class Spotify {
 
     private static volatile String song = "";
     private static volatile String artist = "";
-    private static volatile String status = "Open Spotify and play a song";
+    private static volatile String status = "Play a song in Spotify";
     private static volatile List<Line> lines = List.of();
     private static volatile boolean playing;
     private static volatile long played; // ms of the song before the last pause
@@ -42,7 +42,7 @@ public final class Spotify {
     private static volatile long offset;
     private static volatile int[] cover;
     private static volatile long length;
-    private static final int ART = 32;
+    private static final int ART = 24;
 
     public static void start() {
         Thread thread = new Thread(Spotify::loop, "BlxnK Spotify");
@@ -58,11 +58,18 @@ public final class Spotify {
         return Math.max(0, played + (playing ? System.currentTimeMillis() - since : 0) + offset);
     }
 
+    private static boolean wanted() {
+        return Settings.on("Spotify Now Playing") || Settings.on("Spotify Lyrics");
+    }
+
     private static void loop() {
         while (true) {
             try {
-                if (Settings.on("Spotify Now Playing") || Settings.on("Spotify Lyrics")) check();
-                Thread.sleep(2000);
+                if (wanted()) {
+                    if (System.getProperty("os.name").toLowerCase().contains("windows")) listen();
+                    else status = "Spotify only works on Windows";
+                }
+                Thread.sleep(1000);
             } catch (InterruptedException e) {
                 return;
             } catch (Exception e) {
@@ -76,12 +83,30 @@ public final class Spotify {
         }
     }
 
-    private static void check() throws Exception {
-        if (!System.getProperty("os.name").toLowerCase().contains("windows")) {
-            status = "Spotify only works on Windows";
-            return;
+    // one PowerShell stays open and prints the window title every 100 ms
+    private static void listen() throws Exception {
+        String script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8;$p=$null;$n=0;"
+                + "while($true){"
+                + "if(($null -eq $p) -and ($n % 10 -eq 0)){$p=Get-Process Spotify -ErrorAction SilentlyContinue"
+                + " | Where-Object {$_.MainWindowTitle} | Select-Object -First 1};"
+                + "$t='';if($p){$p.Refresh();if($p.HasExited){$p=$null}else{$t=$p.MainWindowTitle}};"
+                + "if(($t -eq '') -and ($n % 10 -eq 9)){$p=$null};"
+                + "[Console]::Out.WriteLine($t);[Console]::Out.Flush();"
+                + "if(($n % 20 -eq 0) -and !(Get-Process -Id " + ProcessHandle.current().pid()
+                + " -ErrorAction SilentlyContinue)){break};"
+                + "$n++;Start-Sleep -Milliseconds 100}";
+        Process process = new ProcessBuilder("powershell", "-NoProfile", "-Command", script)
+                .redirectErrorStream(true).start();
+        try (BufferedReader in = new BufferedReader(
+                new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while (wanted() && (line = in.readLine()) != null) update(line.trim());
+        } finally {
+            process.destroy();
         }
-        String title = windowTitle();
+    }
+
+    private static void update(String title) {
         int dash = title.indexOf(" - ");
         if (dash < 0 || title.startsWith("Spotify")) {
             // paused, or Spotify is closed
@@ -89,7 +114,7 @@ public final class Spotify {
                 played += System.currentTimeMillis() - since;
                 playing = false;
             }
-            status = title.isEmpty() ? "Open Spotify and play a song" : "Paused";
+            status = title.isEmpty() ? "Play a song in Spotify" : "Paused";
             return;
         }
         String newArtist = title.substring(0, dash);
@@ -104,30 +129,28 @@ public final class Spotify {
             lines = List.of();
             cover = null;
             length = 0;
-            fetchCover(newArtist, newSong);
-            fetchLyrics(newArtist, newSong);
+            status = "Looking for lyrics...";
+            // downloads run on their own threads so the title keeps updating
+            background(() -> fetchCover(newArtist, newSong));
+            background(() -> fetchLyrics(newArtist, newSong));
         } else if (!playing) {
             since = System.currentTimeMillis();
             playing = true;
         }
     }
 
-    private static String windowTitle() throws Exception {
-        Process process = new ProcessBuilder("powershell", "-NoProfile", "-Command",
-                "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
-                        + "(Get-Process Spotify -ErrorAction SilentlyContinue | "
-                        + "Where-Object {$_.MainWindowTitle} | Select-Object -First 1).MainWindowTitle")
-                .redirectErrorStream(true).start();
-        try (BufferedReader in = new BufferedReader(
-                new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-            String line = in.readLine();
-            process.waitFor();
-            return line == null ? "" : line.trim();
-        }
+    private static void background(Runnable job) {
+        Thread thread = new Thread(job, "BlxnK download");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    // false once the player moved on to another song
+    private static boolean current(String by, String name) {
+        return by.equals(artist) && name.equals(song);
     }
 
     private static void fetchLyrics(String by, String name) {
-        status = "Looking for lyrics...";
         try {
             String url = "https://lrclib.net/api/search?artist_name=" + URLEncoder.encode(by, StandardCharsets.UTF_8)
                     + "&track_name=" + URLEncoder.encode(name, StandardCharsets.UTF_8);
@@ -144,43 +167,46 @@ public final class Spotify {
                     long time = (long) ((Integer.parseInt(m.group(1)) * 60 + Double.parseDouble(m.group(2))) * 1000);
                     found.add(new Line(time, m.group(3)));
                 }
+                if (!current(by, name)) return;
                 lines = found;
                 status = "";
                 return;
             }
-            status = "No lyrics for this song";
+            if (current(by, name)) status = "No lyrics for this song";
         } catch (Exception e) {
-            status = "Could not load lyrics";
+            if (current(by, name)) status = "Could not load lyrics";
         }
     }
 
-    public static void card(GuiGraphicsExtractor g, Font font, int x, int y, int w, boolean background,
+    public static void card(GuiGraphicsExtractor g, Font font, int x, int y, int w, float background,
             int accent) {
-        if (background) Theme.box(g, x, y, w, 42, 0xE0101012);
+        if (background > 0) Theme.box(g, x, y, w, 36, Opt.fade(0xF0141318, background));
         int[] art = cover;
         if (art != null) {
             for (int py = 0; py < ART; py++) {
-                for (int px = 0; px < ART; px++) {
-                    g.fill(x + 5 + px, y + 5 + py, x + 6 + px, y + 6 + py, art[py * ART + px]);
+                int start = 0;
+                for (int px = 1; px <= ART; px++) {
+                    if (px < ART && art[py * ART + px] == art[py * ART + start]) continue;
+                    Theme.fill(g, x + 6 + start, y + 6 + py, x + 6 + px, y + 7 + py, art[py * ART + start]);
+                    start = px;
                 }
             }
         } else {
-            Theme.box(g, x + 5, y + 5, ART, ART, 0xFF26262C);
-            g.text(font, "\u266a", x + 18, y + 17, accent);
+            Theme.box(g, x + 6, y + 6, ART, ART, 0xFF26262C);
+            Theme.text(g, font, "\u266a", x + 15, y + 14, accent);
         }
-        int tx = x + 43, room = w - 49;
+        int tx = x + 36, room = w - 42;
         String name = song.isEmpty() ? status : song;
-        g.text(font, playing ? "\u25b6" : "\u23f8", tx, y + 6, accent);
-        g.text(font, font.plainSubstrByWidth("\u00a7l" + name, room - 10), tx + 10, y + 6, 0xFFFFFFFF);
-        g.text(font, font.plainSubstrByWidth(song.isEmpty() ? "" : artist, room), tx, y + 18, 0xFF9A9AA2);
+        Theme.text(g, font, font.plainSubstrByWidth("\u00a7l" + name, room), tx, y + 5, 0xFFFFFFFF);
+        Theme.text(g, font, font.plainSubstrByWidth(song.isEmpty() ? "" : artist, room), tx, y + 15, 0xFF9A9AA2);
         if (song.isEmpty()) return;
         long total = length;
         long at = total > 0 ? Math.min(position(), total) : position();
         String time = clock(at) + (total > 0 ? " / " + clock(total) : "");
         int bar = room - font.width(time) - 5;
-        g.fill(tx, y + 33, tx + bar, y + 35, 0xFF33333A);
-        if (total > 0) g.fill(tx, y + 33, tx + (int) (bar * at / total), y + 35, accent);
-        g.text(font, time, tx + bar + 5, y + 30, 0xFFC8C8D0);
+        Theme.fill(g, tx, y + 28, tx + bar, y + 30, 0xFF33333A);
+        if (total > 0) Theme.fill(g, tx, y + 28, tx + (int) (bar * at / total), y + 30, playing ? accent : 0xFF77777F);
+        Theme.text(g, font, time, tx + bar + 5, y + 25, 0xFFC8C8D0);
     }
 
     private static String clock(long ms) {
@@ -198,6 +224,7 @@ public final class Spotify {
             var results = JsonParser.parseString(body).getAsJsonObject().getAsJsonArray("results");
             if (results.isEmpty()) return;
             JsonObject first = results.get(0).getAsJsonObject();
+            if (!current(by, name)) return;
             if (first.has("trackTimeMillis")) length = first.get("trackTimeMillis").getAsLong();
             if (!first.has("artworkUrl100")) return;
             HttpRequest art = HttpRequest.newBuilder(URI.create(first.get("artworkUrl100").getAsString()))
@@ -208,11 +235,12 @@ public final class Spotify {
             int[] out = new int[ART * ART];
             for (int y = 0; y < ART; y++) {
                 for (int x = 0; x < ART; x++) {
-                    out[y * ART + x] = 0xFF000000 | image.getRGB(x * image.getWidth() / ART,
-                            y * image.getHeight() / ART);
+                    // slightly fewer shades, so more pixels join into one rectangle
+                    out[y * ART + x] = 0xFF000000 | (image.getRGB(x * image.getWidth() / ART,
+                            y * image.getHeight() / ART) & 0xE8E8E8);
                 }
             }
-            cover = out;
+            if (current(by, name)) cover = out;
         } catch (Exception e) {
             // no picture, the card still works
         }
@@ -222,7 +250,7 @@ public final class Spotify {
     private static long changedAt;
 
     // previous line, current line and next line in one soft panel
-    static void lyrics(GuiGraphicsExtractor g, Font font, int x, int y, int w, boolean background,
+    static void lyrics(GuiGraphicsExtractor g, Font font, int x, int y, int w, float background,
             int accent) {
         List<Line> now = lines;
         String before = "", current = status, after = "";
@@ -247,19 +275,19 @@ public final class Spotify {
         }
         float fade = Math.min(1.0F, (System.currentTimeMillis() - changedAt) / 250.0F);
 
-        if (background) Theme.box(g, x, y, w, 48, 0xB0080809);
+        if (background > 0) Theme.box(g, x, y, w, 48, Opt.fade(0xB0080809, background));
         int middle = x + w / 2;
         line(g, font, before, middle, y + 5, w - 16, 0x70FFFFFF);
         int alpha = 80 + (int) (175 * fade);
         line(g, font, "\u00a7l" + current, middle, y + 19 + (int) ((1 - fade) * 4), w - 16,
                 (alpha << 24) | 0xFFFFFF);
         line(g, font, after, middle, y + 33, w - 16, 0x70FFFFFF);
-        g.fill(x + 8, y + 45, x + w - 8, y + 46, 0x30FFFFFF);
-        g.fill(x + 8, y + 45, x + 8 + (int) ((w - 16) * progress), y + 46, accent);
+        Theme.fill(g, x + 8, y + 45, x + w - 8, y + 46, 0x30FFFFFF);
+        Theme.fill(g, x + 8, y + 45, x + 8 + (int) ((w - 16) * progress), y + 46, accent);
     }
 
     private static void line(GuiGraphicsExtractor g, Font font, String text, int middle, int y, int max, int color) {
         if (font.width(text) > max) text = font.plainSubstrByWidth(text, max - font.width("...")) + "...";
-        g.text(font, text, middle - font.width(text) / 2, y, color);
+        Theme.text(g, font, text, middle - font.width(text) / 2, y, color);
     }
 }

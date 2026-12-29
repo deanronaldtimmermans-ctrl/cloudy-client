@@ -85,17 +85,23 @@ public class CloudyClient implements ClientModInitializer {
         ItemStack off = p.getOffhandItem();
         long minutes = (System.currentTimeMillis() - STARTED) / 60000;
 
-        List<String> warnings = new ArrayList<>();
-        if (on("Low Armor Warning") && lowArmor) warnings.add("LOW ARMOR");
-        if (on("Low Health Warning") && p.getHealth() <= 8) warnings.add("LOW HEALTH");
-        if (on("Low Food Warning") && p.getFoodData().getFoodLevel() <= 6) warnings.add("EAT SOMETHING");
-        if (on("No Totem Warning") && !off.is(Items.TOTEM_OF_UNDYING)) warnings.add("NO TOTEM IN OFFHAND");
-        if (on("Void Warning") && level.dimension() == Level.END && p.getY() < 20) warnings.add("VOID BELOW");
-        if (on("Break Reminder") && minutes >= 60 && minutes % 60 < 1) warnings.add("Time for a short break");
-        int wy = h / 2 + 14;
-        for (String text : warnings) {
-            g.text(mc.font, text, w / 2 - mc.font.width(text) / 2, wy, 0xFFFF7744);
-            wy += 11;
+        List<String[]> warnings = new ArrayList<>();
+        if (on("Low Armor Warning") && lowArmor) warnings.add(new String[] {asked, "LOW ARMOR"});
+        if (on("Low Health Warning") && p.getHealth() <= 8) warnings.add(new String[] {asked, "LOW HEALTH"});
+        if (on("Low Food Warning") && p.getFoodData().getFoodLevel() <= 6) warnings.add(new String[] {asked, "EAT SOMETHING"});
+        if (on("No Totem Warning") && !off.is(Items.TOTEM_OF_UNDYING)) warnings.add(new String[] {asked, "NO TOTEM IN OFFHAND"});
+        if (on("Void Warning") && level.dimension() == Level.END && p.getY() < 20) warnings.add(new String[] {asked, "VOID BELOW"});
+        if (on("Break Reminder") && minutes >= 60 && minutes % 60 < 1) warnings.add(new String[] {asked, "Time for a short break"});
+        float wy = h / 2.0F + 14;
+        for (String[] warning : warnings) {
+            float size = Opt.factor(warning[0], "size");
+            g.pose().pushMatrix();
+            g.pose().translate(w / 2.0F, wy);
+            g.pose().scale(size, size);
+            g.text(mc.font, warning[1], -mc.font.width(warning[1]) / 2, 0,
+                    Opt.fade(Opt.color(warning[0], 0xFFFF7744), Opt.factor(warning[0], "opacity")));
+            g.pose().popMatrix();
+            wy += 11 * size;
         }
 
         crosshair(g, w / 2, h / 2);
@@ -103,15 +109,14 @@ public class CloudyClient implements ClientModInitializer {
     }
 
     // the text lines of the info widget
-    static List<String> infoLines(Minecraft mc, LocalPlayer p) {
-        List<String> lines = new ArrayList<>();
+    static Lines infoLines(Minecraft mc, LocalPlayer p) {
+        Lines lines = new Lines();
         var level = mc.level;
         long now = System.currentTimeMillis();
         boolean hide = Settings.on("Anti-Leak");
         double dx = p.getX() - p.xo, dz = p.getZ() - p.zo;
         double speed = Math.sqrt(dx * dx + dz * dz) * 20;
 
-        if (on("BlxnK Watermark")) lines.add("BlxnK Client");
         if (on("FPS Counter")) lines.add("FPS " + mc.getFps());
         if (on("Ping") && mc.getConnection() != null) {
             var info = mc.getConnection().getPlayerInfo(p.getUUID());
@@ -210,7 +215,7 @@ public class CloudyClient implements ClientModInitializer {
         boolean zooming = on("Zoom") && zoomKey && mc.gui.screen() == null;
         if (zooming && normalFov == null) {
             normalFov = mc.options.fov().get();
-            mc.options.fov().set(30);
+            mc.options.fov().set(Opt.get("Zoom", "fov"));
         } else if (!zooming && normalFov != null) {
             mc.options.fov().set(normalFov);
             normalFov = null;
@@ -230,87 +235,125 @@ public class CloudyClient implements ClientModInitializer {
         }
         if (on("World Rain") || on("No Rain")) {
             if (normalRain == null) normalRain = mc.level.getRainLevel(1.0F);
-            mc.level.setRainLevel(on("No Rain") ? 0.0F : 1.0F);
+            mc.level.setRainLevel(on("No Rain") ? 0.0F : Opt.factor("World Rain", "strength"));
         } else if (normalRain != null) {
             mc.level.setRainLevel(normalRain);
             normalRain = null;
         }
     }
 
+    // remembers which feature is adding a line, for its own color and opacity
+    private static String asked = "";
+
     private static boolean on(String name) {
+        asked = name;
         return Settings.on(name);
     }
 
-    private static void effects(GuiGraphicsExtractor g, int w, int h, long now) {
-        if (on("Purple Tint")) g.fill(0, 0, w, h, 0x22A040FF);
-        if (on("Blue Tint")) g.fill(0, 0, w, h, 0x222080FF);
-        if (on("Warm Tint")) g.fill(0, 0, w, h, 0x1EFF9020);
-        if (on("Night Tint")) g.fill(0, 0, w, h, 0x55000025);
-        if (on("Rain Overlay")) particles(g, w, h, now, 90, 0x80BCD8FF, 1, 7, 0.35, 0);
-        if (on("Snow Overlay")) particles(g, w, h, now, 70, 0xC0FFFFFF, 2, 2, 0.03, 8);
-        if (on("Falling Leaves")) particles(g, w, h, now, 25, 0xC0D9822B, 3, 2, 0.025, 20);
-        if (on("Confetti")) {
-            particles(g, w, h, now, 20, 0xC0FF5C8A, 2, 3, 0.05, 6);
-            particles(g, w, h, now + 7000, 20, 0xC05CC8FF, 3, 2, 0.06, 6);
-        }
-        if (on("Fireflies")) {
-            for (int i = 0; i < 18; i++) {
-                int x = (int) (w / 2.0 + Math.sin(now / 1900.0 + i * 3) * w * 0.45);
-                int y = (int) (h * 0.6 + Math.cos(now / 1500.0 + i * 5) * h * 0.3);
-                g.fill(x, y, x + 2, y + 2, 0xD0D8FF6A);
-            }
-        }
-        if (on("Cinematic Bars")) {
-            g.fill(0, 0, w, h / 12, 0xFF000000);
-            g.fill(0, h - h / 12, w, h, 0xFF000000);
-        }
-        if (on("Screen Frame")) {
-            g.fill(0, 0, w, 2, 0xFFA46BFF);
-            g.fill(0, h - 2, w, h, 0xFFA46BFF);
-            g.fill(0, 0, 2, h, 0xFF4DB8FF);
-            g.fill(w - 2, 0, w, h, 0xFF4DB8FF);
+    static final class Lines extends ArrayList<String> {
+        final List<String> owners = new ArrayList<>();
+
+        @Override
+        public boolean add(String line) {
+            owners.add(asked);
+            return super.add(line);
         }
     }
 
-    private static void particles(GuiGraphicsExtractor g, int w, int h, long now, int amount,
+    private static void effects(GuiGraphicsExtractor g, int w, int h, long now) {
+        tint(g, w, h, "Purple Tint", 0x22A040FF);
+        tint(g, w, h, "Blue Tint", 0x222080FF);
+        tint(g, w, h, "Warm Tint", 0x1EFF9020);
+        tint(g, w, h, "Night Tint", 0x55000025);
+        particles(g, w, h, now, "Rain Overlay", 90, 0x80BCD8FF, 1, 7, 0.35, 0);
+        particles(g, w, h, now, "Snow Overlay", 70, 0xC0FFFFFF, 2, 2, 0.03, 8);
+        particles(g, w, h, now, "Falling Leaves", 25, 0xC0D9822B, 3, 2, 0.025, 20);
+        particles(g, w, h, now, "Confetti", 20, 0xC0FF5C8A, 2, 3, 0.05, 6);
+        particles(g, w, h, now + 7000, "Confetti", 20, 0xC05CC8FF, 3, 2, 0.06, 6);
+        if (on("Fireflies")) {
+            int amount = (int) (18 * Opt.factor("Fireflies", "amount"));
+            double time = now * (double) Opt.factor("Fireflies", "speed");
+            int color = Opt.fade(0xD0D8FF6A, Opt.factor("Fireflies", "opacity"));
+            for (int i = 0; i < amount; i++) {
+                int x = (int) (w / 2.0 + Math.sin(time / 1900.0 + i * 3) * w * 0.45);
+                int y = (int) (h * 0.6 + Math.cos(time / 1500.0 + i * 5) * h * 0.3);
+                g.fill(x, y, x + 2, y + 2, color);
+            }
+        }
+        if (on("Cinematic Bars")) {
+            int bar = (int) (h / 12 * Opt.factor("Cinematic Bars", "size"));
+            int color = Opt.fade(0xFF000000, Opt.factor("Cinematic Bars", "opacity"));
+            g.fill(0, 0, w, bar, color);
+            g.fill(0, h - bar, w, h, color);
+        }
+        if (on("Screen Frame")) {
+            int t = Opt.get("Screen Frame", "thick");
+            float fade = Opt.factor("Screen Frame", "opacity");
+            int top = Opt.fade(Opt.color("Screen Frame", 0xFFA46BFF), fade);
+            int side = Opt.fade(Opt.color("Screen Frame", 0xFF4DB8FF), fade);
+            g.fill(0, 0, w, t, top);
+            g.fill(0, h - t, w, h, top);
+            g.fill(0, 0, t, h, side);
+            g.fill(w - t, 0, w, h, side);
+        }
+    }
+
+    private static void tint(GuiGraphicsExtractor g, int w, int h, String name, int color) {
+        if (on(name)) g.fill(0, 0, w, h, Opt.fade(color, Opt.factor(name, "opacity")));
+    }
+
+    private static void particles(GuiGraphicsExtractor g, int w, int h, long now, String name, int amount,
             int color, int sizeX, int sizeY, double fall, int sway) {
-        for (int i = 0; i < amount; i++) {
-            int x = Math.floorMod(i * 97 + (int) (Math.sin(now / 500.0 + i) * sway), w);
-            int y = (int) ((i * 53L + (long) (now * fall)) % h);
-            g.fill(x, y, x + sizeX, y + sizeY, color);
+        if (!on(name)) return;
+        int total = (int) (amount * Opt.factor(name, "amount"));
+        double time = now * (double) Opt.factor(name, "speed");
+        int faded = Opt.fade(color, Opt.factor(name, "opacity"));
+        for (int i = 0; i < total; i++) {
+            int x = Math.floorMod(i * 97 + (int) (Math.sin(time / 500.0 + i) * sway), w);
+            int y = (int) ((i * 53L + (long) (time * fall)) % h);
+            g.fill(x, y, x + sizeX, y + sizeY, faded);
         }
     }
 
     // drawn on top of the normal crosshair
     private static void crosshair(GuiGraphicsExtractor g, int x, int y) {
-        int color = on("Green Crosshair") ? 0xFF40FF60 : on("Purple Crosshair") ? 0xFFA46BFF
-                : on("Red Crosshair") ? 0xFFFF4040 : 0xFFFFFFFF;
-        boolean colored = color != 0xFFFFFFFF;
-        if (on("Dot Crosshair")) g.fill(x - 1, y - 1, x + 1, y + 1, color);
-        if (on("Plus Crosshair") || (colored && !on("Dot Crosshair") && !on("Box Crosshair") && !on("Big Crosshair"))) {
-            g.fill(x - 5, y, x + 6, y + 1, color);
-            g.fill(x, y - 5, x + 1, y + 6, color);
+        boolean shape = on("Dot Crosshair") || on("Plus Crosshair") || on("Box Crosshair") || on("Big Crosshair");
+        String tintName = on("Green Crosshair") ? "Green Crosshair" : on("Purple Crosshair") ? "Purple Crosshair"
+                : on("Red Crosshair") ? "Red Crosshair" : null;
+        int base = 0xFFFFFFFF;
+        if (tintName != null) {
+            base = Opt.color(tintName, tintName.startsWith("Green") ? 0xFF40FF60
+                    : tintName.startsWith("Purple") ? 0xFFA46BFF : 0xFFFF4040);
         }
+        if (on("Dot Crosshair")) cross(g, x, y, "Dot Crosshair", base, new int[][] {{-1, -1, 1, 1}});
+        String plus = on("Plus Crosshair") ? "Plus Crosshair" : !shape ? tintName : null;
+        if (plus != null) cross(g, x, y, plus, base, new int[][] {{-5, 0, 6, 1}, {0, -5, 1, 6}});
         if (on("Box Crosshair")) {
-            g.fill(x - 4, y - 4, x + 5, y - 3, color);
-            g.fill(x - 4, y + 4, x + 5, y + 5, color);
-            g.fill(x - 4, y - 3, x - 3, y + 4, color);
-            g.fill(x + 4, y - 3, x + 5, y + 4, color);
+            cross(g, x, y, "Box Crosshair", base,
+                    new int[][] {{-4, -4, 5, -3}, {-4, 4, 5, 5}, {-4, -3, -3, 4}, {4, -3, 5, 4}});
         }
         if (on("Big Crosshair")) {
-            g.fill(x - 12, y, x - 3, y + 1, color);
-            g.fill(x + 4, y, x + 13, y + 1, color);
-            g.fill(x, y - 12, x + 1, y - 3, color);
-            g.fill(x, y + 4, x + 1, y + 13, color);
+            cross(g, x, y, "Big Crosshair", base,
+                    new int[][] {{-12, 0, -3, 1}, {4, 0, 13, 1}, {0, -12, 1, -3}, {0, 4, 1, 13}});
         }
+    }
+
+    private static void cross(GuiGraphicsExtractor g, int x, int y, String name, int base, int[][] parts) {
+        int color = Opt.fade(Opt.color(name, base), Opt.factor(name, "opacity"));
+        float size = Opt.factor(name, "size");
+        g.pose().pushMatrix();
+        g.pose().translate((float) x, (float) y);
+        g.pose().scale(size, size);
+        for (int[] r : parts) g.fill(r[0], r[1], r[2], r[3], color);
+        g.pose().popMatrix();
     }
 
     static int percent(ItemStack stack) {
         return 100 * (stack.getMaxDamage() - stack.getDamageValue()) / stack.getMaxDamage();
     }
 
-    private static void count(List<String> lines, LocalPlayer p, String setting, String label, Item item) {
-        if (!Settings.on(setting)) return;
+    private static void count(Lines lines, LocalPlayer p, String setting, String label, Item item) {
+        if (!on(setting)) return;
         int total = 0;
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             ItemStack stack = p.getInventory().getItem(i);

@@ -1,5 +1,6 @@
 package net.cloudysmp.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -10,31 +11,31 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public class MenuScreen extends Screen {
-    private static final int TOP = 46;
-    private static final int STEP = 28;
+    private static final int TOP = 42;
+    private static final int SIDE = 84;
+    private static final int STEP = 38;
 
     private enum Page { HOME, VISUALS, MODELS, SETTINGS, THEMES }
 
     private static final String[] TILE_NAMES = {"Visuals", "3D Models", "Settings", "Themes"};
 
     private static Page page = Page.HOME;
+    private static int tab;
     private static int scroll;
     private String query = "";
     private EditBox search;
-
-    // one line of a list: a heading, a feature switch, the HUD editor button or a theme
-    private record Row(String kind, String name) {}
+    private OptionPanel panel;
 
     public MenuScreen() {
         super(Component.literal("BlxnK Client"));
     }
 
     private int panelW() {
-        return Math.min(280, width - 12);
+        return page == Page.HOME ? Math.min(280, width - 12) : Math.min(420, width - 12);
     }
 
     private int panelH() {
-        return Math.min(240, height - 12);
+        return page == Page.HOME ? Math.min(240, height - 12) : Math.min(260, height - 12);
     }
 
     private int left() {
@@ -46,12 +47,26 @@ public class MenuScreen extends Screen {
     }
 
     private int rowsShown() {
-        return Math.max(1, (panelH() - TOP - 4) / STEP);
+        return Math.max(1, (panelH() - TOP - 16) / STEP);
+    }
+
+    private int cardW() {
+        return (panelW() - SIDE - 16) / 2;
+    }
+
+    private String[] tabs() {
+        return switch (page) {
+            case VISUALS -> new String[] {"CPvP", "Effects", "World", "Crosshair"};
+            case MODELS -> new String[] {"Cosmetics", "Cool FX"};
+            case SETTINGS -> new String[] {"HUD", "Spotify", "Info", "Gear", "Items", "Style"};
+            case THEMES -> new String[] {"Colors"};
+            default -> new String[0];
+        };
     }
 
     @Override
     protected void init() {
-        search = new EditBox(font, left() + panelW() - 100, top() + 16, 90, 12, Component.literal("Search"));
+        search = new EditBox(font, 0, 0, 90, 12, Component.literal("Search"));
         search.setBordered(false);
         search.setHint(Component.literal("Search..."));
         search.setValue(query);
@@ -60,56 +75,59 @@ public class MenuScreen extends Screen {
             scroll = 0;
         });
         addRenderableWidget(search);
-        search.visible = page == Page.VISUALS || page == Page.SETTINGS;
+        layoutSearch();
+    }
+
+    private void layoutSearch() {
+        search.setX(left() + panelW() - 104);
+        search.setY(top() + 17);
+        search.visible = page == Page.VISUALS || page == Page.SETTINGS || page == Page.MODELS;
     }
 
     private void open(Page next) {
         page = next;
         openedAt = System.currentTimeMillis();
+        tab = 0;
         scroll = 0;
+        panel = null;
         search.setValue("");
-        search.visible = page == Page.VISUALS || page == Page.SETTINGS;
+        layoutSearch();
     }
 
-    private void addGroup(List<Row> rows, String category) {
-        boolean header = false;
-        for (String name : Settings.CATEGORIES.get(category)) {
-            if (!name.toLowerCase().contains(query.toLowerCase())) continue;
-            if (!header) rows.add(new Row("head", category));
-            header = true;
-            rows.add(new Row("switch", name));
-        }
+    private List<String> category(String name) {
+        if (name.equals("Colors")) return List.of(Theme.NAMES);
+        if (name.equals("Cosmetics")) return List.of("Wings", "China Hat", "Halo", "Armor HUD");
+        List<String> out = new ArrayList<>(List.of(Settings.CATEGORIES.get(name)));
+        if (name.equals("HUD")) out.add("Armor HUD");
+        return out;
     }
 
-    private List<Row> rows() {
-        List<Row> rows = new ArrayList<>();
-        if (page == Page.VISUALS) {
-            for (String c : new String[] {"CPvP", "Effects", "World", "Crosshair"}) addGroup(rows, c);
-        } else if (page == Page.MODELS) {
-            for (String name : new String[] {"Wings", "China Hat", "Halo"}) rows.add(new Row("switch", name));
-        } else if (page == Page.SETTINGS) {
-            if (query.isEmpty()) {
-                rows.add(new Row("edit", "Edit HUD layout"));
-                rows.add(new Row("reset", "Reset HUD to default"));
+    // what the cards show: one tab, or every tab while searching
+    private List<String> cards() {
+        String[] tabs = tabs();
+        if (tabs.length == 0) return List.of();
+        if (query.isEmpty()) return category(tabs[Math.min(tab, tabs.length - 1)]);
+        List<String> out = new ArrayList<>();
+        for (String t : tabs) {
+            for (String name : category(t)) {
+                if (name.toLowerCase().contains(query.toLowerCase()) && !out.contains(name)) out.add(name);
             }
-            for (String c : new String[] {"HUD", "Spotify", "Info", "Gear", "Items", "Style"}) addGroup(rows, c);
-            // armor icons live with the cosmetics list, show them here too
-            if ("armor hud".contains(query.toLowerCase())) rows.add(new Row("switch", "Armor HUD"));
-        } else if (page == Page.THEMES) {
-            for (String name : Theme.NAMES) rows.add(new Row("theme", name));
         }
-        return rows;
+        return out;
     }
 
     private int maxScroll() {
-        return Math.max(0, rows().size() - rowsShown());
+        return Math.max(0, (cards().size() + 1) / 2 - rowsShown());
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        if (page == Page.HOME) home(g, mouseX, mouseY);
-        else list(g, mouseX, mouseY);
+        layoutSearch();
+        int hoverX = panel == null ? mouseX : -1, hoverY = panel == null ? mouseY : -1;
+        if (page == Page.HOME) home(g, hoverX, hoverY);
+        else list(g, hoverX, hoverY);
         super.extractRenderState(g, mouseX, mouseY, delta);
+        if (panel != null) panel.draw(g, font, mouseX, mouseY);
     }
 
     private int tileW() {
@@ -165,8 +183,6 @@ public class MenuScreen extends Screen {
             int cx = x + (i % 2 == 0 ? tileW() * 2 / 5 : tileW() * 3 / 5);
             int cy = y + (i < 2 ? tileH() * 2 / 5 : tileH() * 3 / 5) - Math.round(glow[i] * 3);
             int iy = cy - 8;
-            // round glow behind the icon
-            for (int r = 24; r > 6; r -= 3) disc(g, cx, iy, r, (accent & 0xFFFFFF) | ((7 + (int) (5 * glow[i])) << 24));
             icon(g, ICONS[i], cx - 11 * scale / 2, iy - 11 * scale / 2 + 1, scale, deep);
             icon(g, ICONS[i], cx - 11 * scale / 2, iy - 11 * scale / 2, scale, mix(accent, 0xFFFFFFFF, 0.25F + glow[i] * 0.4F));
             centered(g, "\u00a7l" + TILE_NAMES[i], cx, cy + 14, 0xFFFFFFFF);
@@ -180,28 +196,15 @@ public class MenuScreen extends Screen {
         soft(g, x, y, 80, 68, 0xFF23212B, 0xFF121216);
         var player = Minecraft.getInstance().player;
         String name = player == null ? "Player" : player.getName().getString();
-        for (int r = 22; r > 14; r -= 2) disc(g, width / 2, y + 22, r, (accent & 0xFFFFFF) | 0x14000000);
         soft(g, width / 2 - 15, y + 7, 30, 30, accent, deep);
         centered(g, "\u00a7l" + name.substring(0, 1).toUpperCase(), width / 2, y + 18, 0xFFFFFFFF);
         centered(g, font.plainSubstrByWidth(name, 74), width / 2, y + 42, 0xFFFFFFFF);
         centered(g, "BlxnK client", width / 2, y + 54, mix(accent, 0xFF8A8A94, 0.4F));
     }
 
-    // rounded box with a top to bottom color fade
+    // flat rounded box, only a few rectangles so it stays fast
     private static void soft(GuiGraphicsExtractor g, int x, int y, int w, int h, int top, int bottom) {
-        int[] corner = {6, 4, 3, 2, 1, 1};
-        for (int row = 0; row < h; row++) {
-            int edge = Math.min(row, h - 1 - row);
-            int in = edge < corner.length ? corner[edge] : 0;
-            g.fill(x + in, y + row, x + w - in, y + row + 1, mix(top, bottom, row / (float) Math.max(1, h - 1)));
-        }
-    }
-
-    private static void disc(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
-        for (int dy = -r; dy < r; dy++) {
-            int half = (int) Math.sqrt(r * r - (dy + 0.5) * (dy + 0.5));
-            g.fill(cx - half, cy + dy, cx + half, cy + dy + 1, color);
-        }
+        Theme.box(g, x, y, w, h, mix(top, bottom, 0.4F));
     }
 
     private static void icon(GuiGraphicsExtractor g, String[] art, int x, int y, int scale, int color) {
@@ -232,56 +235,69 @@ public class MenuScreen extends Screen {
     }
 
     private void list(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        int x = left(), y = top(), w = panelW();
-        Theme.box(g, x, y, w, panelH(), 0xF5080809);
-        g.text(font, "<", x + 10, y + 16, 0xFFB8B8BE);
+        int x = left(), y = top(), w = panelW(), h = panelH();
+        int accent = Theme.light(), deep = Theme.dark();
+        g.fill(0, 0, width, height, 0x70000000);
+        soft(g, x - 1, y - 1, w + 2, h + 2, accent, 0xFF1C1C24);
+        soft(g, x, y, w, h, 0xFF121118, 0xFF08080B);
+
+        // header
+        Theme.box(g, x + 8, y + 9, 24, 24, 0xFF1D1C24);
+        g.text(font, "<", x + 17, y + 17, 0xFFFFFFFF);
         String title = page == Page.MODELS ? "3D Models"
                 : page == Page.VISUALS ? "Visuals" : page == Page.SETTINGS ? "Settings" : "Themes";
-        g.text(font, "\u00a7l" + title, x + 26, y + 12, 0xFFFFFFFF);
-        g.text(font, page == Page.MODELS ? "Press F5 to see them" : page == Page.VISUALS ? "Looks and effects"
-                : page == Page.SETTINGS ? "HUD and more" : "Pick a color", x + 26, y + 24, 0xFF8E8E96);
-        if (search.visible) Theme.box(g, x + w - 108, y + 10, 100, 22, 0xFF171718);
+        g.text(font, "\u00a7l" + title, x + 40, y + 11, 0xFFFFFFFF);
+        g.text(font, page == Page.THEMES ? "Pick a color" : "BlxnK client", x + 40, y + 23, 0xFF8E8E96);
+        if (search.visible) Theme.box(g, x + w - 112, y + 11, 104, 22, 0xFF1D1C24);
+        g.fill(x + 8, y + TOP - 4, x + w - 8, y + TOP - 3, 0xFF23222C);
 
-        List<Row> rows = rows();
-        scroll = Math.max(0, Math.min(maxScroll(), scroll));
-        for (int i = scroll; i < Math.min(rows.size(), scroll + rowsShown()); i++) {
-            Row row = rows.get(i);
-            int ry = y + TOP + (i - scroll) * STEP;
-            boolean hover = inside(mouseX, mouseY, x + 6, ry, w - 16, STEP - 2);
-            if (row.kind().equals("head")) {
-                g.text(font, "\u00a7l" + row.name(), x + 10, ry + 12, Theme.light());
-                continue;
-            }
-            if (row.kind().equals("edit")) {
-                Theme.box(g, x + 6, ry, w - 16, STEP - 2, hover ? Theme.light() : Theme.dark());
-                g.text(font, "\u00a7l" + row.name(), x + 14, ry + 4, 0xFFFFFFFF);
-                g.text(font, "Drag widgets anywhere", x + 14, ry + 15, 0xFFEBD6FF);
-                g.text(font, ">", x + w - 24, ry + 9, 0xFFFFFFFF);
-                continue;
-            }
-            if (hover) Theme.box(g, x + 6, ry, w - 16, STEP - 2, 0xFF151517);
-            if (row.kind().equals("reset")) {
-                g.text(font, "\u00a7l" + row.name(), x + 14, ry + 4, 0xFFFFFFFF);
-                g.text(font, "Positions and colors", x + 14, ry + 15, 0xFF8E8E96);
-                continue;
-            }
-            boolean theme = row.kind().equals("theme");
-            boolean active = theme ? Settings.get("theme", "Purple").equals(row.name()) : Settings.on(row.name());
-            String below = theme ? (active ? "Selected" : "Click to use") : Descriptions.TEXT.get(row.name());
-            g.text(font, "\u00a7l" + row.name(), x + 14, ry + 4,
-                    theme ? Theme.light(i) : 0xFFFFFFFF);
-            g.text(font, font.plainSubstrByWidth(below, w - 70), x + 14, ry + 15, 0xFF8E8E96);
-            // switch
-            int sx = x + w - 42, sy = ry + 7;
-            Theme.box(g, sx, sy, 26, 12, active ? Theme.light() : 0xFF29292E);
-            Theme.box(g, active ? sx + 15 : sx + 1, sy + 1, 10, 10, 0xFFF0F0F4);
-            g.fill(x + 12, ry + STEP - 2, x + w - 14, ry + STEP - 1, 0xFF18181C);
+        // tabs on the left
+        String[] tabs = tabs();
+        for (int i = 0; i < tabs.length; i++) {
+            int ty = y + TOP + 2 + i * 23;
+            boolean chosen = query.isEmpty() && i == tab;
+            boolean hover = inside(mouseX, mouseY, x + 8, ty, SIDE - 14, 20);
+            if (chosen) soft(g, x + 8, ty, SIDE - 14, 20, accent, deep);
+            else if (hover) Theme.box(g, x + 8, ty, SIDE - 14, 20, 0xFF1D1C24);
+            g.text(font, tabs[i], x + 15, ty + 6, chosen ? 0xFFFFFFFF : 0xFFB4B4BE);
         }
+
+        if (page == Page.SETTINGS) {
+            soft(g, x + 8, y + h - 40, SIDE - 14, 16, accent, deep);
+            centered(g, "Move HUD", x + 8 + (SIDE - 14) / 2, y + h - 36, 0xFFFFFFFF);
+            centered(g, "Reset HUD", x + 8 + (SIDE - 14) / 2, y + h - 18, 0xFF9A9AA2);
+        }
+
+        List<String> cards = cards();
+        scroll = Math.max(0, Math.min(maxScroll(), scroll));
+        int shown = Math.min(cards.size(), (scroll + rowsShown()) * 2);
+        for (int i = scroll * 2; i < shown; i++) {
+            String name = cards.get(i);
+            int cw = cardW(), cx = x + SIDE + (i % 2) * (cw + 5), cy = y + TOP + 2 + (i / 2 - scroll) * STEP;
+            boolean theme = page == Page.THEMES;
+            boolean active = theme ? Settings.get("theme", "Purple").equals(name) : Settings.on(name);
+            boolean hover = inside(mouseX, mouseY, cx, cy, cw, STEP - 4);
+            Theme.box(g, cx, cy, cw, STEP - 4, hover ? 0xFF22212B : active ? 0xFF1C1A25 : 0xFF151419);
+            if (active) g.fill(cx, cy + 8, cx + 2, cy + STEP - 12, accent);
+            g.text(font, font.plainSubstrByWidth("\u00a7l" + name, cw - 26), cx + 9, cy + 7,
+                    theme ? Theme.light(i) : 0xFFFFFFFF);
+            String below = theme ? (active ? "Selected" : "Click to use") : Descriptions.TEXT.get(name);
+            g.text(font, font.plainSubstrByWidth(below, cw - (theme ? 14 : 44)), cx + 9, cy + 20, 0xFF7C7C87);
+            if (theme) continue;
+            // three dots open the settings, same as a right click
+            for (int dot = 0; dot < 3; dot++) {
+                g.fill(cx + cw - 18 + dot * 4, cy + 8, cx + cw - 16 + dot * 4, cy + 10, hover ? 0xFFFFFFFF : 0xFF6A6A75);
+            }
+            Theme.box(g, cx + cw - 30, cy + 19, 23, 11, active ? accent : 0xFF2E2D38);
+            Theme.box(g, active ? cx + cw - 17 : cx + cw - 29, cy + 20, 9, 9, 0xFFF4F4F8);
+        }
+        centered(g, "Click: on or off   Right click or ...: change", x + SIDE + (w - SIDE - 8) / 2, y + h - 11, 0xFF5E5E69);
+        if (cards.isEmpty()) g.text(font, "Nothing found", x + SIDE + 8, y + TOP + 12, 0xFF85858F);
         if (maxScroll() > 0) {
-            int track = rowsShown() * STEP - 2;
-            int bar = Math.max(12, track * rowsShown() / rows.size());
-            int by = y + TOP + (track - bar) * scroll / maxScroll();
-            g.fill(x + w - 6, by, x + w - 3, by + bar, Theme.dark());
+            int track = rowsShown() * STEP - 4;
+            int bar = Math.max(12, track * rowsShown() / ((cards.size() + 1) / 2));
+            int by = y + TOP + 2 + (track - bar) * scroll / maxScroll();
+            g.fill(x + w - 5, by, x + w - 3, by + bar, accent);
         }
     }
 
@@ -292,6 +308,10 @@ public class MenuScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
+        if (panel != null) {
+            if (!panel.click(mx, my)) panel = null;
+            return true;
+        }
         if (page == Page.HOME) {
             if (overCard(mx, my)) return true;
             Page[] pages = {Page.VISUALS, Page.MODELS, Page.SETTINGS, Page.THEMES};
@@ -304,27 +324,58 @@ public class MenuScreen extends Screen {
             }
             return super.mouseClicked(event, doubleClick);
         }
-        if (inside(mx, my, left() + 2, top() + 6, 22, 30)) {
+        int x = left(), y = top();
+        if (inside(mx, my, x + 8, y + 9, 24, 24)) {
             open(Page.HOME);
             return true;
         }
-        List<Row> rows = rows();
-        for (int i = scroll; i < Math.min(rows.size(), scroll + rowsShown()); i++) {
-            Row row = rows.get(i);
-            int ry = top() + TOP + (i - scroll) * STEP;
-            if (row.kind().equals("head") || !inside(mx, my, left() + 6, ry, panelW() - 16, STEP - 2)) continue;
-            if (row.kind().equals("switch")) Settings.toggle(row.name());
-            else if (row.kind().equals("theme")) Settings.set("theme", row.name());
-            else if (row.kind().equals("reset")) Hud.WIDGETS.forEach(Hud.Widget::reset);
-            else Minecraft.getInstance().gui.setScreen(new HudEditScreen());
+        String[] tabs = tabs();
+        for (int i = 0; i < tabs.length; i++) {
+            if (inside(mx, my, x + 8, y + TOP + 2 + i * 23, SIDE - 14, 20)) {
+                tab = i;
+                scroll = 0;
+                search.setValue("");
+                return true;
+            }
+        }
+        // the HUD tab has two extra buttons under the tabs
+        if (page == Page.SETTINGS) {
+            if (inside(mx, my, x + 8, y + panelH() - 40, SIDE - 14, 16)) {
+                Minecraft.getInstance().gui.setScreen(new HudEditScreen());
+                return true;
+            }
+            if (inside(mx, my, x + 8, y + panelH() - 21, SIDE - 14, 14)) {
+                Hud.WIDGETS.forEach(w -> {
+                    w.resetPosition();
+                    Opt.reset(w.title);
+                });
+                return true;
+            }
+        }
+        List<String> cards = cards();
+        for (int i = scroll * 2; i < Math.min(cards.size(), (scroll + rowsShown()) * 2); i++) {
+            int cx = x + SIDE + (i % 2) * (cardW() + 5), cy = y + TOP + 2 + (i / 2 - scroll) * STEP;
+            if (!inside(mx, my, cx, cy, cardW(), STEP - 4)) continue;
+            String name = cards.get(i);
+            if (page == Page.THEMES) Settings.set("theme", name);
+            else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT
+                    || inside(mx, my, cx + cardW() - 24, cy, 24, 15)) {
+                panel = new OptionPanel(name, (int) mx, (int) my, width, height, null);
+            } else Settings.toggle(name);
             return true;
         }
         return super.mouseClicked(event, doubleClick);
     }
 
     @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (panel != null) panel.release();
+        return super.mouseReleased(event);
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(scrollY)));
+        if (panel == null) scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(scrollY)));
         return true;
     }
 
