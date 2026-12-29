@@ -16,7 +16,7 @@ public final class Cosmetics {
     };
 
     public static void tick(Minecraft mc) {
-        if (mc.level == null || mc.player == null || ++ticks % 2 != 0) return;
+        if (mc.level == null || mc.player == null || ++ticks < 0) return;
         if (mc.options.getCameraType().isFirstPerson() || mc.player.isInvisible()) return;
         var p = mc.player;
         double top = p.getY() + p.getBbHeight();
@@ -34,9 +34,9 @@ public final class Cosmetics {
             double flap = 0.3 + 0.18 * Math.sin(ticks / 5.0);
             for (int side = -1; side <= 1; side += 2) {
                 for (double[] point : WING) {
-                    double out = point[0] * side;
+                    double out = point[0] * 1.3 * side;
                     double back = 0.25 + point[0] * flap;
-                    dot(mc.level, p.getX() + rx * out - fx * back, p.getY() + p.getBbHeight() * 0.65 + point[1],
+                    dot(mc.level, p.getX() + rx * out - fx * back, p.getY() + p.getBbHeight() * 0.65 + point[1] * 1.3,
                             p.getZ() + rz * out - fz * back, point[0] > 0.7 ? 0x4DB8FF : 0xFFFFFF);
                 }
             }
@@ -51,6 +51,7 @@ public final class Cosmetics {
     }
 
     private static void dot(ClientLevel level, double x, double y, double z, int color) {
-        level.addParticle(new DustParticleOptions(color, 0.45F), x, y, z, 0.0, 0.0, 0.0);
+        // "always visible" also shows with particles set to Minimal
+        level.addAlwaysVisibleParticle(new DustParticleOptions(color, 0.7F), true, x, y, z, 0.0, 0.0, 0.0);
     }
 }
