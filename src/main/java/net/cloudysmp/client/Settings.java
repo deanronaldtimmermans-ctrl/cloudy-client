@@ -24,14 +24,29 @@ public final class Settings {
         CATEGORIES.put("World", new String[] {"Zoom", "World Rain", "No Rain", "No View Bobbing"});
         CATEGORIES.put("Crosshair", new String[] {"Dot Crosshair", "Plus Crosshair", "Box Crosshair", "Big Crosshair", "Green Crosshair", "Purple Crosshair", "Red Crosshair"});
         CATEGORIES.put("Effects", new String[] {"Rain Overlay", "Snow Overlay", "Fireflies", "Falling Leaves", "Confetti", "Purple Tint", "Blue Tint", "Warm Tint", "Night Tint", "Cinematic Bars", "Screen Frame"});
+        CATEGORIES.put("HUD", new String[] {"Module List", "Player Card"});
         CATEGORIES.put("Style", new String[] {"Purple Text", "Blue Text", "Green Text", "Yellow Text", "Rainbow Text", "No HUD Background", "HUD On Right", "Anti-Leak"});
         for (String[] names : CATEGORIES.values()) {
             for (String name : names) ON.put(name, false);
         }
+        ON.put("Module List", true);
     }
+
+    // extra choices such as theme and widget positions
+    private static final Properties EXTRA = new Properties();
 
     public static boolean on(String name) {
         return ON.getOrDefault(name, false);
+    }
+
+    public static String get(String key, String fallback) {
+        return EXTRA.getProperty(key, fallback);
+    }
+
+    public static void set(String key, String value) {
+        if (value == null) EXTRA.remove(key);
+        else EXTRA.setProperty(key, value);
+        save();
     }
 
     public static void load() {
@@ -39,7 +54,10 @@ public final class Settings {
         try (Reader in = Files.newBufferedReader(FILE)) {
             Properties p = new Properties();
             p.load(in);
-            ON.replaceAll((k, v) -> Boolean.parseBoolean(p.getProperty(k, "false")));
+            ON.replaceAll((k, v) -> Boolean.parseBoolean(p.getProperty(k, String.valueOf(v))));
+            for (String key : p.stringPropertyNames()) {
+                if (!ON.containsKey(key)) EXTRA.setProperty(key, p.getProperty(key));
+            }
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -58,8 +76,9 @@ public final class Settings {
     private static void save() {
         try (Writer out = Files.newBufferedWriter(FILE)) {
             Properties p = new Properties();
+            p.putAll(EXTRA);
             ON.forEach((k, v) -> p.setProperty(k, String.valueOf(v)));
-            p.store(out, "Cloudy Client");
+            p.store(out, "BlxnK Client");
         } catch (Exception e) {
             e.printStackTrace();
         }

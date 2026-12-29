@@ -80,6 +80,9 @@ public final class Descriptions {
         TEXT.put("No HUD Background", "Removes boxes behind text");
         TEXT.put("Spotify Now Playing", "Shows your current song");
         TEXT.put("Spotify Lyrics", "Lyrics, arrow keys to sync");
+        TEXT.put("Module List", "Active features, top right");
+        TEXT.put("Player Card", "Your name and health");
+        TEXT.put("HUD", "Screen widgets");
         TEXT.put("Wings", "Wings on your back, press F5");
         TEXT.put("China Hat", "Hat on your head, press F5");
         TEXT.put("Halo", "Halo on your head, press F5");
