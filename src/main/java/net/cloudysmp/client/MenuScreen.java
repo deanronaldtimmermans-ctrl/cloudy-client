@@ -16,7 +16,6 @@ public class MenuScreen extends Screen {
     private enum Page { HOME, VISUALS, MODELS, SETTINGS, THEMES }
 
     private static final String[] TILE_NAMES = {"Visuals", "3D Models", "Settings", "Themes"};
-    private static final String[] TILE_ICONS = {"\u2605", "\u2752", "\u2699", "\u270e"};
 
     private static Page page = Page.HOME;
     private static int scroll;
@@ -66,6 +65,7 @@ public class MenuScreen extends Screen {
 
     private void open(Page next) {
         page = next;
+        openedAt = System.currentTimeMillis();
         scroll = 0;
         search.setValue("");
         search.visible = page == Page.VISUALS || page == Page.SETTINGS;
@@ -120,26 +120,107 @@ public class MenuScreen extends Screen {
         return (panelH() - 8) / 2;
     }
 
+    private static final String[][] ICONS = {
+        { // star
+            ".....#.....", "....###....", "....###....", "###########", ".#########.", "..#######..",
+            "...#####...", "..#######..", "..###.###..", ".##.....##.", "..........."},
+        { // cube
+            "....#######", "...##....##", "..##....###", "#######.#.#", "#.....#.#.#", "#.....#.#.#",
+            "#.....#.#.#", "#.....#.###", "#.....#.##.", "#.....###..", "#######...."},
+        { // gear
+            "....###....", ".##.###.##.", ".#########.", "..##...##..", "###.....###", "###.....###",
+            "###.....###", "..##...##..", ".#########.", ".##.###.##.", "....###...."},
+        { // brush
+            "........###", ".......####", "......####.", ".....####..", "....####...", "..#.###....",
+            "..##.#.....", ".####......", ".####......", "####.......", "##........."}
+    };
+
+    private final float[] glow = new float[4];
+    private long openedAt = System.currentTimeMillis();
+    private long lastFrame = openedAt;
+
     private void home(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        long now = System.currentTimeMillis();
+        float step = Math.min(1.0F, (now - lastFrame) / 120.0F);
+        lastFrame = now;
+        float t = Math.min(1.0F, (now - openedAt) / 260.0F);
+        int slide = Math.round((1 - t) * (1 - t) * (1 - t) * 18);
+        int accent = Theme.light(), deep = Theme.dark();
+
+        // darken the world a little behind the menu
+        g.fill(0, 0, width, height, (int) (0x70 * t) << 24);
+
+        int scale = tileH() >= 90 ? 3 : 2;
         for (int i = 0; i < 4; i++) {
-            int x = left() + (i % 2) * (tileW() + 8), y = top() + (i / 2) * (tileH() + 8);
-            boolean hover = inside(mouseX, mouseY, x, y, tileW(), tileH()) && !overCard(mouseX, mouseY);
-            Theme.box(g, x, y, tileW(), tileH(), hover ? 0xF51B1622 : 0xF50A0A0C);
-            // keep icon and name away from the middle card
-            int cy = y + (i < 2 ? tileH() / 3 : tileH() * 2 / 3);
+            int bx = left() + (i % 2) * (tileW() + 8), by = top() + (i / 2) * (tileH() + 8);
+            boolean hover = inside(mouseX, mouseY, bx, by, tileW(), tileH()) && !overCard(mouseX, mouseY);
+            glow[i] = Math.max(0, Math.min(1, glow[i] + (hover ? step : -step)));
+            int x = bx + (i % 2 == 0 ? -slide : slide), y = by + (i < 2 ? -slide : slide);
+
+            // colored edge, then a top to bottom fade
+            soft(g, x, y, tileW(), tileH(), mix(0xFF2A2A33, accent, glow[i]), mix(0xFF1C1C22, deep, glow[i]));
+            soft(g, x + 1, y + 1, tileW() - 2, tileH() - 2,
+                    mix(0xF61A1822, mix(0xFF1A1822, deep, 0.45F), glow[i]), 0xF609090C);
+
             int cx = x + (i % 2 == 0 ? tileW() * 2 / 5 : tileW() * 3 / 5);
-            centered(g, TILE_ICONS[i], cx, cy - 12, Theme.light());
-            centered(g, "\u00a7l" + TILE_NAMES[i], cx, cy + 4, 0xFFFFFFFF);
+            int cy = y + (i < 2 ? tileH() * 2 / 5 : tileH() * 3 / 5) - Math.round(glow[i] * 3);
+            int iy = cy - 8;
+            // round glow behind the icon
+            for (int r = 24; r > 6; r -= 3) disc(g, cx, iy, r, (accent & 0xFFFFFF) | ((7 + (int) (5 * glow[i])) << 24));
+            icon(g, ICONS[i], cx - 11 * scale / 2, iy - 11 * scale / 2 + 1, scale, deep);
+            icon(g, ICONS[i], cx - 11 * scale / 2, iy - 11 * scale / 2, scale, mix(accent, 0xFFFFFFFF, 0.25F + glow[i] * 0.4F));
+            centered(g, "\u00a7l" + TILE_NAMES[i], cx, cy + 14, 0xFFFFFFFF);
         }
+
         int x = width / 2 - 40, y = height / 2 - 34;
-        Theme.box(g, x - 4, y - 4, 88, 76, 0xFF000000);
-        Theme.box(g, x, y, 80, 68, 0xFF19191D);
+        // the accent edge around the middle card slowly pulses
+        float pulse = 0.5F + 0.5F * (float) Math.sin(now / 500.0);
+        soft(g, x - 5, y - 5, 90, 78, 0xFF000000, 0xFF000000);
+        soft(g, x - 1, y - 1, 82, 70, mix(accent, deep, pulse), 0xFF24242C);
+        soft(g, x, y, 80, 68, 0xFF23212B, 0xFF121216);
         var player = Minecraft.getInstance().player;
         String name = player == null ? "Player" : player.getName().getString();
-        Theme.box(g, width / 2 - 14, y + 8, 28, 28, Theme.dark());
+        for (int r = 22; r > 14; r -= 2) disc(g, width / 2, y + 22, r, (accent & 0xFFFFFF) | 0x14000000);
+        soft(g, width / 2 - 15, y + 7, 30, 30, accent, deep);
         centered(g, "\u00a7l" + name.substring(0, 1).toUpperCase(), width / 2, y + 18, 0xFFFFFFFF);
         centered(g, font.plainSubstrByWidth(name, 74), width / 2, y + 42, 0xFFFFFFFF);
-        centered(g, "BlxnK client", width / 2, y + 54, 0xFF77777F);
+        centered(g, "BlxnK client", width / 2, y + 54, mix(accent, 0xFF8A8A94, 0.4F));
+    }
+
+    // rounded box with a top to bottom color fade
+    private static void soft(GuiGraphicsExtractor g, int x, int y, int w, int h, int top, int bottom) {
+        int[] corner = {6, 4, 3, 2, 1, 1};
+        for (int row = 0; row < h; row++) {
+            int edge = Math.min(row, h - 1 - row);
+            int in = edge < corner.length ? corner[edge] : 0;
+            g.fill(x + in, y + row, x + w - in, y + row + 1, mix(top, bottom, row / (float) Math.max(1, h - 1)));
+        }
+    }
+
+    private static void disc(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
+        for (int dy = -r; dy < r; dy++) {
+            int half = (int) Math.sqrt(r * r - (dy + 0.5) * (dy + 0.5));
+            g.fill(cx - half, cy + dy, cx + half, cy + dy + 1, color);
+        }
+    }
+
+    private static void icon(GuiGraphicsExtractor g, String[] art, int x, int y, int scale, int color) {
+        for (int row = 0; row < art.length; row++) {
+            for (int col = 0; col < art[row].length(); col++) {
+                if (art[row].charAt(col) == '#') {
+                    g.fill(x + col * scale, y + row * scale, x + (col + 1) * scale, y + (row + 1) * scale, color);
+                }
+            }
+        }
+    }
+
+    private static int mix(int a, int b, float t) {
+        int out = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+            int from = (a >>> shift) & 255, to = (b >>> shift) & 255;
+            out |= Math.round(from + (to - from) * t) << shift;
+        }
+        return out;
     }
 
     private boolean overCard(double mx, double my) {
