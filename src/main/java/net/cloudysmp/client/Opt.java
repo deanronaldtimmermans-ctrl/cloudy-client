@@ -41,7 +41,8 @@ public final class Opt {
     static boolean hasColor(String name) {
         if (isWidget(name) || isLine(name)) return true;
         if (name.endsWith("Warning") || name.equals("Break Reminder")) return true;
-        if (name.equals("Wings") || name.equals("China Hat") || name.equals("Halo") || in("Cool FX", name) || in("Kill Effects", name) || in("Swing", name)) return true;
+        if (name.equals("Wings") || name.equals("Cape") || name.equals("Cloak") || name.equals("China Hat")
+                || name.equals("Halo") || in("Cool FX", name) || in("Kill Effects", name) || in("Swing", name)) return true;
         return name.endsWith("Crosshair") || name.equals("Screen Frame");
     }
 
@@ -56,7 +57,7 @@ public final class Opt {
         if (isWidget(name)) {
             out.add(OPACITY);
             out.add(SIZE);
-            out.add(percent("bg", "Background", 0, 100, 100));
+            out.add(percent("bg", "Background", 0, 100, name.equals("Spotify Lyrics") ? 0 : 100));
         } else if (isLine(name)) {
             out.add(OPACITY);
             out.add(percent("bg", "Background", 0, 100, 100));
@@ -83,11 +84,24 @@ public final class Opt {
             out.add(OPACITY);
             out.add(new Setting("thick", "Thickness", 1, 12, 1, 3, ""));
             out.add(percent("fill", "Fill", 0, 60, 0));
+        } else if (name.equals("Custom Sky")) {
+            out.add(new Setting("style", "Style", 0, Sky.STYLES.length - 1, 1, 0, ""));
+            out.add(OPACITY);
+            out.add(percent("stars", "Stars", 0, 200, 100));
         } else if (name.equals("Custom Shield")) {
             out.add(new Setting("height", "Shield height (low = lower)", -80, 30, 2, -20, ""));
             out.add(percent("size", "Shield size", 30, 140, 100));
             out.add(new Setting("side", "Sideways", -40, 40, 2, 0, ""));
+        } else if (name.equals("Cape") || name.equals("Cloak")) {
+            if (name.equals("Cape")) {
+                out.add(new Setting("style", "Style", 0, Capes.STYLES.length - 1, 1, 0, ""));
+            }
+            out.add(OPACITY);
+            out.add(percent("size", "Size", 60, 160, 100));
         } else if (name.equals("Wings") || name.equals("China Hat") || name.equals("Halo")) {
+            if (name.equals("Wings")) {
+                out.add(new Setting("style", "Style", 0, WingStyles.NAMES.length - 1, 1, 0, ""));
+            }
             out.add(OPACITY);
             out.add(percent("size", "Size", 50, 300, 100));
             out.add(new Setting("height", "Height", -50, 50, 5, 0, ""));
@@ -117,6 +131,15 @@ public final class Opt {
             out.add(percent("speed", "Speed", 25, 300, 100));
         }
         return out;
+    }
+
+    static String[] styles(String name) {
+        return switch (name) {
+            case "Custom Sky" -> Sky.STYLES;
+            case "Wings" -> WingStyles.NAMES;
+            case "Cape" -> Capes.STYLES;
+            default -> SwingBlock.STYLES;
+        };
     }
 
     public static int get(String name, String key) {

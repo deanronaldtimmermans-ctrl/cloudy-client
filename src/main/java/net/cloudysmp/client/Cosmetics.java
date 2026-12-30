@@ -21,12 +21,14 @@ public final class Cosmetics {
         var p = mc.player;
         boolean wings = Settings.on("Wings"), hat = Settings.on("China Hat"), halo = Settings.on("Halo");
         if (p != null) {
+            Sky.render(context);
             KillFx.render(context);
             SwingBlock.swing(context);
         }
         if (p == null || p.isInvisible() || p.isSpectator()) return;
         Effects3D.render(context, p);
-        if (!(wings || hat || halo)) return;
+        boolean cape = Settings.on("Cape"), cloak = Settings.on("Cloak");
+        if (!(wings || hat || halo || cape || cloak)) return;
         if (mc.options.getCameraType().isFirstPerson() || p.isSleeping() || p.isSwimming() || p.isFallFlying()) return;
 
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
@@ -36,6 +38,7 @@ public final class Cosmetics {
         double headYaw = Math.toRadians(p.getViewYRot(partial));
         double pitch = Math.toRadians(p.getViewXRot(partial));
         boolean sneaking = p.isShiftKeyDown();
+        double speed = Math.hypot(p.getX() - p.xo, p.getZ() - p.zo) * 20;
         double time = System.currentTimeMillis() / 1000.0;
         double wingSize = Opt.factor("Wings", "size"), wingUp = Opt.get("Wings", "height") / 100.0;
         double flapTime = time * Opt.factor("Wings", "speed");
@@ -43,6 +46,8 @@ public final class Cosmetics {
 
         PoseStack pose = context.poseStack();
         context.submitNodeCollector().submitCustomGeometry(pose, RenderTypes.debugQuads(), (matrix, out) -> {
+            if (cloak) Capes.cloak(matrix, out, feet, bodyYaw, sneaking, speed, time);
+            else if (cape) Capes.cape(matrix, out, feet, bodyYaw, sneaking, speed, time);
             if (wings) wings(matrix, out, feet, bodyYaw, sneaking, flapTime, wingSize, wingUp, wingStyle);
             double neck = sneaking ? 1.17 : 1.41;
             Head head = new Head(feet.x, feet.y + neck, feet.z, headYaw, pitch);
@@ -57,6 +62,11 @@ public final class Cosmetics {
         for (int side = -1; side <= 1; side += 2) {
             Wing wing = new Wing(matrix, out, feet.x, feet.y + (sneaking ? 0.95 : 1.15) + up, feet.z,
                     yaw, side, flap, sneaking ? 0.3 : 0.16, size, style);
+            int shape = Opt.get("Wings", "style");
+            if (shape != 0) {
+                WingStyles.draw(wing, shape, time);
+                continue;
+            }
             for (int layer = 0; layer < LAYERS.length; layer++) {
                 int count = (int) LAYERS[layer][0];
                 for (int i = 0; i < count; i++) {
@@ -120,7 +130,7 @@ public final class Cosmetics {
         }
     }
 
-    private record Wing(PoseStack.Pose matrix, VertexConsumer out, double x, double y, double z,
+    record Wing(PoseStack.Pose matrix, VertexConsumer out, double x, double y, double z,
             double yaw, int side, double flap, double behind, double size, Style style) {
         void vertex(double[] point, double depth, int color) {
             double sideways = side * (0.06 + point[0] * size * Math.cos(flap));

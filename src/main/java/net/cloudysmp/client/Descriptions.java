@@ -83,6 +83,12 @@ public final class Descriptions {
         TEXT.put("Module List", "Active features, top right");
         TEXT.put("Player Card", "Your name and health");
         TEXT.put("HUD", "Screen widgets");
+        TEXT.put("Custom Sky", "Paint your own sky");
+        TEXT.put("Sky", "Custom skies");
+        TEXT.put("Kill Shockwave", "Rings blast over the ground");
+        TEXT.put("Kill Vortex", "Sucks in, then pops");
+        TEXT.put("Kill Firework", "Fireworks on a kill");
+        TEXT.put("Kill Skull", "A skull floats up");
         TEXT.put("Swing Effect", "A streak when you swing");
         TEXT.put("Block Outline", "Your own block outline");
         TEXT.put("Swing", "Swing and block");
@@ -100,7 +106,9 @@ public final class Descriptions {
         TEXT.put("Totem HUD", "Totems left, above XP");
         TEXT.put("Watermark", "BlxnK tag, top left");
         TEXT.put("Info Box", "FPS, ping and more");
-        TEXT.put("Wings", "Wings on your back, press F5");
+        TEXT.put("Wings", "5 wing styles, press F5");
+        TEXT.put("Cape", "Your own cape, press F5");
+        TEXT.put("Cloak", "A long cloak, press F5");
         TEXT.put("China Hat", "Hat on your head, press F5");
         TEXT.put("Halo", "Halo on your head, press F5");
         TEXT.put("Armor HUD", "Armor icons on screen");

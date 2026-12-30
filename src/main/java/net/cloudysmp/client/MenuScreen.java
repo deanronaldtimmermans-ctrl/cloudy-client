@@ -56,7 +56,7 @@ public class MenuScreen extends Screen {
 
     private String[] tabs() {
         return switch (page) {
-            case VISUALS -> new String[] {"CPvP", "Swing", "Kill Effects", "Effects", "World", "Crosshair"};
+            case VISUALS -> new String[] {"CPvP", "Swing", "Sky", "Kill Effects", "Effects", "World", "Crosshair"};
             case MODELS -> new String[] {"Cosmetics", "Cool FX"};
             case SETTINGS -> new String[] {"HUD", "Spotify", "Info", "Gear", "Items", "Style"};
             case THEMES -> new String[] {"Colors"};
@@ -96,7 +96,7 @@ public class MenuScreen extends Screen {
 
     private List<String> category(String name) {
         if (name.equals("Colors")) return List.of(Theme.NAMES);
-        if (name.equals("Cosmetics")) return List.of("Wings", "China Hat", "Halo", "Armor HUD");
+        if (name.equals("Cosmetics")) return List.of("Wings", "Cape", "Cloak", "China Hat", "Halo", "Armor HUD");
         List<String> out = new ArrayList<>(List.of(Settings.CATEGORIES.get(name)));
         if (name.equals("HUD")) out.add("Armor HUD");
         return out;

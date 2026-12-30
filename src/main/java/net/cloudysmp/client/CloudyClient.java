@@ -51,6 +51,7 @@ public class CloudyClient implements ClientModInitializer {
         });
         Spotify.start();
         KillFx.register();
+        Capes.makeFolder();
         SwingBlock.register();
         LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register(SwingBlock::outline);
         KeyMapping zoom = KeyMappingHelper.registerKeyMapping(new KeyMapping(

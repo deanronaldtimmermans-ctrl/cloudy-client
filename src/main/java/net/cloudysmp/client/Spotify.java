@@ -277,13 +277,19 @@ public final class Spotify {
 
         if (background > 0) Theme.box(g, x, y, w, 48, Opt.fade(0xB0080809, background));
         int middle = x + w / 2;
-        line(g, font, before, middle, y + 5, w - 16, 0x70FFFFFF);
-        int alpha = 80 + (int) (175 * fade);
-        line(g, font, "\u00a7l" + current, middle, y + 19 + (int) ((1 - fade) * 4), w - 16,
-                (alpha << 24) | 0xFFFFFF);
-        line(g, font, after, middle, y + 33, w - 16, 0x70FFFFFF);
-        Theme.fill(g, x + 8, y + 45, x + w - 8, y + 46, 0x30FFFFFF);
-        Theme.fill(g, x + 8, y + 45, x + 8 + (int) ((w - 16) * progress), y + 46, accent);
+        line(g, font, before, middle, y + 3, w - 16, 0x66FFFFFF);
+        // the line being sung is bigger and slides in
+        int alpha = 90 + (int) (165 * fade);
+        float big = 1.3F;
+        g.pose().pushMatrix();
+        g.pose().translate((float) middle, y + 17 + (1 - fade) * 4);
+        g.pose().scale(big, big);
+        line(g, font, "\u00a7l" + current, 0, 0, (int) ((w - 8) / big), (alpha << 24) | 0xFFFFFF);
+        g.pose().popMatrix();
+        // a short colored mark that fills up with the line
+        int mark = 36;
+        Theme.fill(g, middle - mark / 2, y + 30, middle - mark / 2 + (int) (mark * progress), y + 31, accent);
+        line(g, font, after, middle, y + 36, w - 16, 0x66FFFFFF);
     }
 
     private static void line(GuiGraphicsExtractor g, Font font, String text, int middle, int y, int max, int color) {

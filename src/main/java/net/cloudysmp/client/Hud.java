@@ -322,6 +322,25 @@ public final class Hud {
             {"Ctrl", 224, 0, 4, 22}, {"", 44, 36, 4, 57}
         };
 
+        private final java.util.ArrayDeque<Long> left = new java.util.ArrayDeque<>();
+        private final java.util.ArrayDeque<Long> right = new java.util.ArrayDeque<>();
+        private boolean leftWas, rightWas;
+
+        // clicks in the last second
+        private static int count(java.util.ArrayDeque<Long> clicks, boolean down, boolean was, long now) {
+            if (down && !was) clicks.add(now);
+            while (!clicks.isEmpty() && now - clicks.peekFirst() > 1000) clicks.pollFirst();
+            return clicks.size();
+        }
+
+        private void small(GuiGraphicsExtractor g, Minecraft mc, String text, int middle, int ty) {
+            g.pose().pushMatrix();
+            g.pose().translate((float) middle, (float) ty);
+            g.pose().scale(0.8F, 0.8F);
+            Theme.text(g, mc.font, text, -mc.font.width(text) / 2, 0, color());
+            g.pose().popMatrix();
+        }
+
         Keys() {
             super("keys", "Keystrokes", 0, 0.62);
         }
@@ -341,12 +360,19 @@ public final class Hud {
                 cap(g, mc, (String) key[0], x + (Integer) key[2], y + (Integer) key[3] * 13, (Integer) key[4], 12,
                         down);
             }
-            // the mouse
-            int mx = x + 98, my = y + 6;
-            if (background()) Theme.box(g, mx, my, 30, 52, shade(0xB0101014));
-            cap(g, mc, "L", mx + 2, my + 2, 12, 22, playing && mc.options.keyAttack.isDown());
-            cap(g, mc, "R", mx + 16, my + 2, 12, 22, playing && mc.options.keyUse.isDown());
-            Theme.fill(g, mx + 14, my + 7, mx + 16, my + 17, Theme.light());
+            // the mouse, with clicks per second under it
+            int mx = x + 98, my = y;
+            boolean attack = playing && mc.options.keyAttack.isDown(), use = playing && mc.options.keyUse.isDown();
+            if (background()) Theme.box(g, mx, my, 30, 44, shade(0xB0101014));
+            cap(g, mc, "L", mx + 2, my + 2, 12, 20, attack);
+            cap(g, mc, "R", mx + 16, my + 2, 12, 20, use);
+            Theme.fill(g, mx + 14, my + 6, mx + 16, my + 15, Theme.light());
+            long now = System.currentTimeMillis();
+            int lcps = count(left, attack, leftWas, now), rcps = count(right, use, rightWas, now);
+            leftWas = attack;
+            rightWas = use;
+            small(g, mc, lcps + " | " + rcps, mx + 15, my + 47);
+            small(g, mc, "CPS", mx + 15, my + 56);
         }
 
         private void cap(GuiGraphicsExtractor g, Minecraft mc, String label, int kx, int ky, int width, int height,
