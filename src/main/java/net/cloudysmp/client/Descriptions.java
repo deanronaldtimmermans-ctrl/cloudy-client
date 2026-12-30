@@ -91,7 +91,7 @@ public final class Descriptions {
         TEXT.put("Kill Vortex", "Sucks in, then pops");
         TEXT.put("Kill Firework", "Fireworks on a kill");
         TEXT.put("Kill Skull", "A skull floats up");
-        TEXT.put("Kill Head Rip", "Head rip, anvil, then boom");
+        TEXT.put("Kill Head Rip", "Head rip, anvil, then a train");
         TEXT.put("Swing Effect", "A streak when you swing");
         TEXT.put("Block Outline", "Your own block outline");
         TEXT.put("Swing", "Swing and block");
@@ -114,6 +114,7 @@ public final class Descriptions {
         TEXT.put("Cloak", "A long cloak, press F5");
         TEXT.put("China Hat", "Hat on your head, press F5");
         TEXT.put("Halo", "Halo on your head, press F5");
+        TEXT.put("Demon Horns", "Horns on your head, press F5");
         TEXT.put("Armor HUD", "Armor icons on screen");
         TEXT.put("HUD On Right", "Moves text right");
         TEXT.put("Anti-Leak", "Hides coords and IP");

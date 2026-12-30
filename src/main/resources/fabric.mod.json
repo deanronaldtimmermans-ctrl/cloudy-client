@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "cloudyclient",
-  "version": "2.5.0",
+  "version": "2.7.0",
   "name": "BlxnK Client",
   "description": "Visual client menu",
   "environment": "client",

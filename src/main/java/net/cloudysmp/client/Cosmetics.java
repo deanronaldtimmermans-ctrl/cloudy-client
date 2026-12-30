@@ -20,6 +20,7 @@ public final class Cosmetics {
         Minecraft mc = Minecraft.getInstance();
         var p = mc.player;
         boolean wings = Settings.on("Wings"), hat = Settings.on("China Hat"), halo = Settings.on("Halo");
+        boolean horns = Settings.on("Demon Horns");
         if (p != null) {
             Sky.render(context);
             SkyLyrics.render(context, p);
@@ -29,7 +30,7 @@ public final class Cosmetics {
         if (p == null || p.isInvisible() || p.isSpectator()) return;
         Effects3D.render(context, p);
         boolean cape = Settings.on("Cape"), cloak = Settings.on("Cloak");
-        if (!(wings || hat || halo || cape || cloak)) return;
+        if (!(wings || hat || halo || horns || cape || cloak)) return;
         if (mc.options.getCameraType().isFirstPerson() || p.isSleeping() || p.isSwimming() || p.isFallFlying()) return;
 
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
@@ -44,6 +45,7 @@ public final class Cosmetics {
         double wingSize = Opt.factor("Wings", "size"), wingUp = Opt.get("Wings", "height") / 100.0;
         double flapTime = time * Opt.factor("Wings", "speed");
         Style wingStyle = Style.of("Wings"), hatStyle = Style.of("China Hat"), haloStyle = Style.of("Halo");
+        Style hornStyle = Style.of("Demon Horns");
 
         Mini.anchor(feet.x, feet.y, feet.z);
 
@@ -55,6 +57,7 @@ public final class Cosmetics {
             double neck = sneaking ? 1.17 : 1.41;
             Head head = new Head(feet.x, feet.y + neck, feet.z, headYaw, pitch);
             if (hat) hat(matrix, out, head, hatStyle);
+            if (horns) horns(matrix, out, head, hornStyle);
             if (halo) halo(matrix, out, head, (hat ? 0.95 : 0.66) + Math.sin(time * 2) * 0.02, haloStyle);
         });
     }
@@ -195,6 +198,34 @@ public final class Cosmetics {
         double s = style.size(), y = up + style.up();
         ring(matrix, out, head, y, 0.22 * s, 0.31 * s, style.apply(0xFFFFE45C));
         ring(matrix, out, head, y + 0.03, 0.23 * s, 0.30 * s, style.apply(0xFFFFF3A8));
+    }
+
+    // two curved horns that get thinner towards the tip
+    private static void horns(PoseStack.Pose matrix, VertexConsumer out, Head head, Style style) {
+        double s = style.size(), base = 0.43 + style.up();
+        int parts = 8;
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 0; i < parts; i++) {
+                double[] a = horn(side, i / (double) parts, s, base), b = horn(side, (i + 1.0) / parts, s, base);
+                int color = blend(0xFF2A0508, 0xFFE0182D, i / (parts - 1.0));
+                double[][] corners = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+                for (int face = 0; face < 4; face++) {
+                    double[] p = corners[face], q = corners[(face + 1) % 4];
+                    int shade = style.apply(face % 2 == 0 ? color : blend(color, 0xFF000000, 0.3));
+                    head.vertex(matrix, out, a[0] + p[0] * a[3], a[1], a[2] + p[1] * a[3], shade);
+                    head.vertex(matrix, out, a[0] + q[0] * a[3], a[1], a[2] + q[1] * a[3], shade);
+                    head.vertex(matrix, out, b[0] + q[0] * b[3], b[1], b[2] + q[1] * b[3], shade);
+                    head.vertex(matrix, out, b[0] + p[0] * b[3], b[1], b[2] + p[1] * b[3], shade);
+                }
+            }
+        }
+    }
+
+    // {right, up, front, thickness} of a horn, t goes from the root to the tip
+    private static double[] horn(int side, double t, double size, double base) {
+        return new double[] {side * (0.14 + (0.2 * Math.sin(t * Math.PI * 0.6) - 0.03 * t) * size),
+            base + 0.34 * Math.pow(t, 1.3) * size, 0.08 + (0.1 * t * t - 0.06 * t) * size,
+            (0.062 * (1 - t) + 0.004) * size};
     }
 
     private static void ring(PoseStack.Pose matrix, VertexConsumer out, Head head, double up,

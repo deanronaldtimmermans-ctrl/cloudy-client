@@ -42,7 +42,7 @@ public final class Opt {
         if (isWidget(name) || isLine(name)) return true;
         if (name.endsWith("Warning") || name.equals("Break Reminder")) return true;
         if (name.equals("Wings") || name.equals("Cape") || name.equals("Cloak") || name.equals("China Hat")
-                || name.equals("Halo") || in("Cool FX", name) || in("Kill Effects", name) || in("Swing", name) || name.equals("Sky Lyrics")) return true;
+                || name.equals("Halo") || name.equals("Demon Horns") || in("Cool FX", name) || in("Kill Effects", name) || in("Swing", name) || name.equals("Sky Lyrics")) return true;
         return name.endsWith("Crosshair") || name.equals("Screen Frame");
     }
 
@@ -105,7 +105,8 @@ public final class Opt {
             }
             out.add(OPACITY);
             out.add(percent("size", "Size", 60, 160, 100));
-        } else if (name.equals("Wings") || name.equals("China Hat") || name.equals("Halo")) {
+        } else if (name.equals("Wings") || name.equals("China Hat") || name.equals("Halo")
+                || name.equals("Demon Horns")) {
             if (name.equals("Wings")) {
                 out.add(new Setting("style", "Style", 0, WingStyles.NAMES.length - 1, 1, 0, ""));
             }

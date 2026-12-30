@@ -18,12 +18,16 @@ import net.minecraft.world.phys.Vec3;
 
 // Their skin stands up, a copy of you (in your skin) pulls the head off and holds it up. Only you see it.
 final class HeadRip {
-    static final long SHOW = 6900;
+    static final long SHOW = 10800;
     private static final float RIP = 4800; // how long the pull itself takes, the anvil comes after
     private static final float HIT = 0.95F; // when the anvil reaches the body, in parts of RIP
+    private static final float GATHER = 1.3F; // the parts fly back together
+    private static final float TRAIN = 1.73F; // the train reaches the body
 
     private static long screamed; // start time of the last kill that screamed
     private static long clanged; // and of the last one the anvil landed on
+    private static long rolled; // the train was heard
+    private static long crashed; // and it hit
 
     record Skin(Identifier texture, boolean slim) {}
 
@@ -41,6 +45,7 @@ final class HeadRip {
     // a goat scream and later the anvil, once for every kill
     static void sound(long start, long now) {
         float age = (now - start) / RIP;
+        trainSound(start, age);
         if (start != screamed && age >= 0.28F && age <= 0.45F) {
             screamed = start;
             play(SimpleSoundInstance.forUI(SoundEvents.GOAT_SCREAMING_AMBIENT, 1.0F));
@@ -49,6 +54,17 @@ final class HeadRip {
             clanged = start;
             play(SimpleSoundInstance.forUI(SoundEvents.ANVIL_LAND, 0.9F));
             play(SimpleSoundInstance.forUI(SoundEvents.GENERIC_EXPLODE, 1.0F));
+        }
+    }
+
+    private static void trainSound(long start, float age) {
+        if (start != rolled && age >= 1.55F) {
+            rolled = start;
+            play(SimpleSoundInstance.forUI(SoundEvents.MINECART_RIDING, 1.0F));
+        }
+        if (start != crashed && age >= TRAIN) {
+            crashed = start;
+            play(SimpleSoundInstance.forUI(SoundEvents.GENERIC_EXPLODE, 1.2F));
         }
     }
 
@@ -89,11 +105,16 @@ final class HeadRip {
         boolean screaming = age > 0.28F && age < 0.45F;
         double fall = Math.max(0, Math.min(1, (age - 0.83) / (HIT - 0.83)));
         double drop = ease((age - HIT) / 0.03); // the anvil goes through to the ground
-        double walk = yank > 0 && yank < 1 ? Math.sin(yank * Math.PI * 4) * 0.55 : 0;
+        double aside = ease((age - GATHER) / 0.2); // your copy steps off the track
+        double walk = yank > 0 && yank < 1 ? Math.sin(yank * Math.PI * 4) * 0.55
+                : aside > 0 && aside < 1 ? Math.sin(aside * Math.PI * 4) * 0.55 : 0;
+        // away from you, level with the ground; the camera is at 0, 0, 0
+        Vec3 across = new Vec3(-sideways.z, 0, sideways.x);
+        Vec3 depth = across.x * at.x + across.z * at.z < 0 ? across.scale(-1) : across;
         double shake = screaming ? Math.sin(age * 420) * 0.6 : 0;
         Frame them = Frame.of(at, sideways.scale(-1), px, Math.toRadians(88) * (1 - rise));
         // your copy walks backwards while pulling, so the cheese gets long
-        Frame you = Frame.of(at.subtract(sideways.scale((10 + 16 * yank) * px)), sideways, px,
+        Frame you = Frame.of(at.subtract(sideways.scale((10 + 16 * yank) * px)).add(depth.scale(34 * aside * px)), sideways, px,
                 0.17 * Math.sin(yank * Math.PI * 0.85)); // leans back while pulling
         double angle = Math.toRadians(115 * reach + 30 * yank);
 
@@ -114,7 +135,7 @@ final class HeadRip {
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),
                 RenderTypes.entityTranslucent(theirs.texture()), (matrix, out) -> {
             if (age < HIT) body(matrix, out, them, theirs.slim(), 0, 0, tint);
-            else pieces(matrix, out, them, theirs.slim(), (age - HIT) * RIP / 1000, tint);
+            else pieces(matrix, out, them, theirs.slim(), age, depth, sideways, tint);
             for (int layer = 0; layer < 2; layer++) {
                 double half = (4 + layer * 0.4) * px;
                 box(matrix, out, head, look.scale(half), lookUp.scale(half), lookRight.scale(half),
@@ -139,7 +160,13 @@ final class HeadRip {
             shadow(matrix, out, at, (7 + 4 * fall) * px, fade);
             if (screaming) scream(matrix, out, you, headFront, age, fade);
             if (age > 0.45F && age < HIT) cheese(matrix, out, them, head, age, yellow);
-            if (age > 0.83F) anvil(matrix, out, at, sideways, px, fall, drop, age, fade);
+            if (age > 0.83F && age < GATHER) {
+                anvil(matrix, out, at, sideways, px, fall, drop, age,
+                        fade * (float) Math.min(1, (GATHER - age) * 8));
+            }
+            if (age > GATHER) rails(matrix, out, at, sideways, depth, px, fade * (float) Math.min(1, (age - GATHER) * 8));
+            if (age > 1.55F) train(matrix, out, at, sideways, depth, px, age, fade);
+            if (age > TRAIN) chunks(matrix, out, at, sideways, depth, px, (age - TRAIN) * RIP / 1000, fade);
             if (age >= HIT) explosion(matrix, out, at, px, (age - HIT) * RIP / 1000, fade);
         });
     }
@@ -320,9 +347,9 @@ final class HeadRip {
         }
     }
 
-    // the body bursts into its blocky parts, which tumble away and land flat
-    private static void pieces(PoseStack.Pose matrix, VertexConsumer out, Frame f, boolean slim, double seconds,
-            int tint) {
+    // the body bursts, flies back together on the track, and bursts again when the train hits it
+    private static void pieces(PoseStack.Pose matrix, VertexConsumer out, Frame f, boolean slim, float age,
+            Vec3 depth, Vec3 along, int tint) {
         double px = f.px();
         int wide = slim ? 3 : 4;
         // middle up, middle side, width, skin u, v, overlay u, v, speed forward, up, side
@@ -336,20 +363,148 @@ final class HeadRip {
             double[] p = parts[i];
             double gravity = 130, floor = 2;
             double landing = (p[8] + Math.sqrt(p[8] * p[8] + 2 * gravity * (p[0] - floor))) / gravity;
-            double t = Math.min(seconds, landing);
+            double t = Math.min((Math.min(age, GATHER) - HIT) * RIP / 1000, landing);
             double height = Math.max(floor, p[0] + p[8] * t - gravity * t * t / 2);
             Vec3 middle = f.at(p[7] * t, height, p[1] + p[9] * t);
             // a few turns in the air, ending on its side
             double spin = (Math.PI / 2 + (i % 2 == 0 ? 2 : -2) * Math.PI) * t / landing;
             Vec3 up = UP.scale(Math.cos(spin)).add(f.right().scale(Math.sin(spin)));
-            Vec3 right = f.right().scale(Math.cos(spin)).subtract(UP.scale(Math.sin(spin)));
+            Vec3 front = f.front();
+            // lying on its back across the rails
+            Vec3 bed = f.feet().add(depth.scale((p[0] - 12) * px)).add(along.scale(p[1] * px))
+                    .add(UP.scale(3 * px));
+            if (age >= GATHER) {
+                double k = ease((age - GATHER) / 0.2);
+                middle = mix(middle, bed, k).add(UP.scale(Math.sin(k * Math.PI) * 16 * px));
+                up = unit(mix(up, depth, k), depth);
+                front = unit(mix(front, UP, k), UP);
+            }
+            if (age >= TRAIN) {
+                double s = (age - TRAIN) * RIP / 1000;
+                double rise = 70 + i * 11;
+                double stop = (rise + Math.sqrt(rise * rise + 2 * gravity)) / gravity;
+                double q = Math.min(s, stop);
+                middle = bed.add(along.scale((30 + i * 9) * q * px))
+                        .add(depth.scale((i % 2 == 0 ? 1 : -1) * (14 + i * 8) * q * px))
+                        .add(UP.scale(Math.max(-1, rise * q - gravity * q * q / 2) * px));
+                double turn = (i % 2 == 0 ? 4 : -4) * Math.PI * q / stop;
+                up = depth.scale(Math.cos(turn)).add(UP.scale(Math.sin(turn)));
+                front = UP.scale(Math.cos(turn)).subtract(depth.scale(Math.sin(turn)));
+            }
+            Vec3 right = unit(cross(front, up), f.right());
             for (int layer = 0; layer < 2; layer++) {
                 double grow = layer * 0.25;
-                box(matrix, out, middle, f.front().scale((2 + grow) * px), up.scale((6 + grow) * px),
+                box(matrix, out, middle, front.scale((2 + grow) * px), up.scale((6 + grow) * px),
                         right.scale((p[2] / 2 + grow) * px), (int) p[3 + layer * 2], (int) p[4 + layer * 2],
                         (int) p[2], 12, 4, tint);
             }
         }
+    }
+
+    private static Vec3 mix(Vec3 a, Vec3 b, double k) {
+        return a.add(b.subtract(a).scale(k));
+    }
+
+    private static Vec3 unit(Vec3 v, Vec3 fallback) {
+        double long_ = Math.sqrt(length(v));
+        return long_ < 1.0E-4 ? fallback : v.scale(1 / long_);
+    }
+
+    private static Vec3 cross(Vec3 a, Vec3 b) {
+        return new Vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+    }
+
+    // a box of one colour, a bit lighter on top and darker on the sides
+    private static void solid(List<Face> faces, Vec3 c, Vec3 x, Vec3 y, Vec3 z, int color) {
+        faces.add(new Face(c.add(x), y, z, darker(color, 0.75)));
+        faces.add(new Face(c.subtract(x), y, z, darker(color, 0.75)));
+        faces.add(new Face(c.add(z), x, y, darker(color, 0.9)));
+        faces.add(new Face(c.subtract(z), x, y, darker(color, 0.65)));
+        faces.add(new Face(c.add(y), x, z, color));
+        faces.add(new Face(c.subtract(y), x, z, darker(color, 0.5)));
+    }
+
+    private static int darker(int color, double by) {
+        int red = (int) ((color >> 16 & 255) * by), green = (int) ((color >> 8 & 255) * by);
+        return color & 0xFF000000 | red << 16 | green << 8 | (int) ((color & 255) * by);
+    }
+
+    private static void draw(PoseStack.Pose matrix, VertexConsumer out, List<Face> faces, float fade) {
+        faces.sort((a, b) -> Double.compare(length(b.middle()), length(a.middle()))); // far ones first
+        for (Face face : faces) {
+            plain(matrix, out, face.middle(), face.a(), face.b(), Opt.fade(face.color(), fade));
+        }
+    }
+
+    private static void rails(PoseStack.Pose matrix, VertexConsumer out, Vec3 at, Vec3 along, Vec3 depth,
+            double px, float fade) {
+        List<Face> faces = new ArrayList<>();
+        for (int i = -10; i <= 10; i++) { // wooden sleepers
+            solid(faces, at.add(along.scale(i * 12 * px)).add(UP.scale(0.4 * px)), along.scale(2.5 * px),
+                    UP.scale(0.4 * px), depth.scale(12 * px), 0xFF8A6436);
+        }
+        for (int side = -1; side <= 1; side += 2) {
+            solid(faces, at.add(depth.scale(side * 8 * px)).add(UP.scale(1.3 * px)), along.scale(125 * px),
+                    UP.scale(0.6 * px), depth.scale(0.8 * px), 0xFFB9BCC2);
+        }
+        draw(matrix, out, faces, fade);
+    }
+
+    // a locomotive with a wooden wagon behind it
+    private static void train(PoseStack.Pose matrix, VertexConsumer out, Vec3 at, Vec3 along, Vec3 depth,
+            double px, float age, float fade) {
+        double nose = -150 + (age - 1.55) * 800; // where the front of the train is, in pixels
+        if (nose > 260) return;
+        float shown = fade * (float) Math.max(0, Math.min(1, (230 - nose) / 60));
+        List<Face> faces = new ArrayList<>();
+        // middle behind the front, height, half length, half height, half width, colour
+        double[][] boxes = {
+            {2, 6, 2, 2, 11, 0xFFB3202A},
+            {19, 15, 15, 8, 9, 0xFF2B2D33},
+            {5, 15, 1, 6, 6, 0xFFD8A531},
+            {42, 20, 8, 13, 11, 0xFFB3202A},
+            {42, 34.5, 10, 1.5, 13, 0xFF222226},
+            {13, 28, 3, 5, 3, 0xFF1B1B1E},
+            {13, 34, 4.5, 1.5, 4.5, 0xFF1B1B1E},
+            {27, 8, 23, 1.5, 10, 0xFF3A3A40},
+            {82, 16, 26, 9, 12, 0xFF8A6436},
+            {82, 6, 26, 1.5, 10, 0xFFC9CCD1}};
+        for (double[] box : boxes) {
+            solid(faces, at.add(along.scale((nose - box[0]) * px)).add(UP.scale(box[1] * px)),
+                    along.scale(box[2] * px), UP.scale(box[3] * px), depth.scale(box[4] * px), (int) (long) box[5]);
+        }
+        for (double wheel : new double[] {9, 24, 41, 64, 100}) {
+            for (int side = -1; side <= 1; side += 2) {
+                solid(faces, at.add(along.scale((nose - wheel) * px)).add(UP.scale(5 * px))
+                        .add(depth.scale(side * 10.5 * px)), along.scale(4 * px), UP.scale(4 * px),
+                        depth.scale(1 * px), 0xFF141416);
+            }
+        }
+        for (int puff = 0; puff < 9; puff++) { // chimney smoke
+            double half = (3 + puff * 0.8) * px;
+            Vec3 c = at.add(along.scale((nose - 13 - puff * 11) * px))
+                    .add(UP.scale((40 + puff * 3.5 + Math.sin(age * 60 + puff) * 1.5) * px));
+            faces.add(new Face(c, along.scale(half), UP.scale(half), 0x90D9D9D9));
+        }
+        draw(matrix, out, faces, shown);
+    }
+
+    // little red and dark blocks that fly off when the train hits
+    private static void chunks(PoseStack.Pose matrix, VertexConsumer out, Vec3 at, Vec3 along, Vec3 depth,
+            double px, double seconds, float fade) {
+        List<Face> faces = new ArrayList<>();
+        for (int i = 0; i < 34; i++) {
+            double rise = 45 + i * 37 % 60, gravity = 130;
+            double q = Math.min(seconds, 2 * rise / gravity);
+            Vec3 c = at.add(along.scale((i * 23 % 70 - 15) * q * px)).add(depth.scale((i * 41 % 60 - 30) * q * px))
+                    .add(UP.scale((2 + rise * q - gravity * q * q / 2) * px));
+            double turn = q * (5 + i % 4), size = (1.3 + i % 3 * 0.5) * px;
+            Vec3 x = along.scale(Math.cos(turn)).add(UP.scale(Math.sin(turn)));
+            Vec3 y = UP.scale(Math.cos(turn)).subtract(along.scale(Math.sin(turn)));
+            solid(faces, c, x.scale(size), y.scale(size), depth.scale(size),
+                    i % 4 == 0 ? 0xFF5A1015 : i % 7 == 0 ? 0xFFD9D4C4 : 0xFFB0171F);
+        }
+        draw(matrix, out, faces, fade);
     }
 
     // a flash, a fire ball and then smoke

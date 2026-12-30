@@ -96,7 +96,7 @@ public class MenuScreen extends Screen {
 
     private List<String> category(String name) {
         if (name.equals("Colors")) return List.of(Theme.NAMES);
-        if (name.equals("Cosmetics")) return List.of("Minion Mode", "Wings", "Cape", "Cloak", "China Hat", "Halo", "Armor HUD");
+        if (name.equals("Cosmetics")) return List.of("Minion Mode", "Wings", "Cape", "Cloak", "China Hat", "Halo", "Demon Horns", "Armor HUD");
         List<String> out = new ArrayList<>(List.of(Settings.CATEGORIES.get(name)));
         if (name.equals("HUD")) out.add("Armor HUD");
         return out;

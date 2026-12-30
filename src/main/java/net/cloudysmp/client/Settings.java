@@ -17,7 +17,7 @@ public final class Settings {
     static {
         CATEGORIES.put("Spotify", new String[] {"Spotify Now Playing", "Spotify Lyrics", "Sky Lyrics"});
         CATEGORIES.put("Cool FX", new String[] {"Black Hole", "Tornado", "Orbit Orbs", "Energy Rings", "Galaxy"});
-        CATEGORIES.put("Cosmetics", new String[] {"Minion Mode", "Wings", "Cape", "Cloak", "China Hat", "Halo", "Armor HUD"});
+        CATEGORIES.put("Cosmetics", new String[] {"Minion Mode", "Wings", "Cape", "Cloak", "China Hat", "Halo", "Demon Horns", "Armor HUD"});
         CATEGORIES.put("CPvP", new String[] {"Low Fire", "Custom Shield", "Small Items", "Low Hands and Shield", "Totem Count", "Crystal Count", "Obsidian Count", "Pearl Count", "XP Bottle Count", "Gapple Count", "Anchor Count", "Glowstone Count", "Arrow Count"});
         CATEGORIES.put("Items", new String[] {"God Apple Count", "Cobweb Count", "Ender Chest Count", "Shield Count", "Elytra Count", "Rocket Count", "Wind Charge Count", "Mace Count", "Chorus Count", "Golden Carrot Count", "Steak Count", "Potion Count", "Splash Potion Count", "Water Bucket Count", "Lava Bucket Count", "TNT Count", "Diamond Count", "Netherite Count", "Emerald Count", "Iron Count", "Gold Count", "Torch Count"});
         CATEGORIES.put("Info", new String[] {"FPS Counter", "Ping", "Coordinates", "Nether Coordinates", "Chunk Position", "Direction", "Dimension", "Light Level", "Server Address", "Players Online", "Clock", "Play Time", "World Day", "Speed Meter", "Top Speed", "Distance Walked", "Memory Usage", "Hunger and Saturation", "Health Number", "Armor Points", "XP Level", "Attack Cooldown", "Air Supply", "Fall Distance", "Movement State", "Empty Slots", "Selected Slot", "Held Item Name", "Offhand Item Name"});
