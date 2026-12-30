@@ -57,6 +57,9 @@ final class KillFx {
             });
             KILLS.removeIf(kill -> now - kill.start() > HeadRip.SHOW);
             preview(mc, now);
+            if (Settings.on("Kill Head Rip")) {
+                for (Kill kill : KILLS) HeadRip.sound(kill.start(), now);
+            }
         });
     }
 

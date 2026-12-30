@@ -91,7 +91,7 @@ public final class Descriptions {
         TEXT.put("Kill Vortex", "Sucks in, then pops");
         TEXT.put("Kill Firework", "Fireworks on a kill");
         TEXT.put("Kill Skull", "A skull floats up");
-        TEXT.put("Kill Head Rip", "You pull their head off");
+        TEXT.put("Kill Head Rip", "Scream and cheese pull their head");
         TEXT.put("Swing Effect", "A streak when you swing");
         TEXT.put("Block Outline", "Your own block outline");
         TEXT.put("Swing", "Swing and block");
