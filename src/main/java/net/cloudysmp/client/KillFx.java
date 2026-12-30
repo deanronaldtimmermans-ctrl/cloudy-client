@@ -19,11 +19,17 @@ import net.minecraft.world.phys.Vec3;
 // a show where something you hit dies, only you can see it
 final class KillFx {
     static final String[] NAMES = {"Kill Lightning", "Kill Burst", "Kill Soul", "Kill Shockwave", "Kill Vortex",
-        "Kill Firework", "Kill Skull"};
+        "Kill Firework", "Kill Skull", "Kill Head Rip"};
     private static final long SHOW = 2200;
     private static final long WINDOW = 5000; // a death this soon after your hit counts
 
-    private record Kill(Vec3 at, long start) {}
+    private record Kill(Vec3 at, long start, Vec3 side) {}
+
+    // the direction that looks sideways to you, so you see the Head Rip from the side
+    private static Vec3 side(Vec3 at, Vec3 from) {
+        double dx = at.x - from.x, dz = at.z - from.z, long_ = Math.hypot(dx, dz);
+        return long_ < 0.001 ? new Vec3(1, 0, 0) : new Vec3(-dz / long_, 0, dx / long_);
+    }
 
     private static final Map<LivingEntity, Long> HIT = new HashMap<>();
     private static final List<Kill> KILLS = new ArrayList<>();
@@ -44,7 +50,9 @@ final class KillFx {
                 LivingEntity target = entry.getKey();
                 if (now - entry.getValue() > WINDOW) return true;
                 if (!target.isDeadOrDying()) return false;
-                KILLS.add(new Kill(target.getPosition(1.0F), now));
+                Vec3 spot = target.getPosition(1.0F);
+                Vec3 me = mc.player == null ? spot : mc.player.getPosition(1.0F);
+                KILLS.add(new Kill(spot, now, side(spot, me)));
                 return true;
             });
             KILLS.removeIf(kill -> now - kill.start() > SHOW);
@@ -85,6 +93,7 @@ final class KillFx {
                 if (Settings.on("Kill Vortex")) vortex(matrix, out, at, age);
                 if (Settings.on("Kill Firework")) firework(matrix, out, at, age);
                 if (Settings.on("Kill Skull")) skull(matrix, out, at, age);
+                if (Settings.on("Kill Head Rip")) headRip(matrix, out, at, age, kill.side());
             }
         });
     }
@@ -123,7 +132,8 @@ final class KillFx {
             if (pending && current != 0 && mc.player != null) {
                 Vec3 feet = mc.player.getPosition(1.0F);
                 double yaw = Math.toRadians(mc.player.getViewYRot(1.0F));
-                KILLS.add(new Kill(new Vec3(feet.x - Math.sin(yaw) * 4, feet.y, feet.z + Math.cos(yaw) * 4), now));
+                Vec3 spot = new Vec3(feet.x - Math.sin(yaw) * 4, feet.y, feet.z + Math.cos(yaw) * 4);
+                KILLS.add(new Kill(spot, now, side(spot, feet)));
             }
             pending = false;
             enabled = current;
@@ -306,5 +316,139 @@ final class KillFx {
                 point(matrix, out, at.x + rx * from, top, at.z + rz * from, color);
             }
         }
+    }
+
+    // a blocky copy of you grabs their head, pulls it off and holds it up (cartoon pixels, client side only)
+    private static final String[] FACE = {
+        "hhhhhhhh", "hhhhhhhh", "hsssssSh", "ssssssss", "sweSSews", "sssnnsss", "ssmssmss", "ssmmmmss"
+    };
+
+    private static void headRip(PoseStack.Pose matrix, VertexConsumer out, Vec3 at, float age, Vec3 f) {
+        double size = Opt.factor("Kill Head Rip", "size");
+        float fade = Math.min(1, Math.min(age * 10, (1 - age) * 5));
+        Vec3 up = new Vec3(0, 1, 0), r = new Vec3(-f.z, 0, f.x);
+        Vec3 base = at.subtract(f.scale(0.75 * size)); // where your copy stands
+        double reach = ease(age / 0.25), yank = ease((age - 0.42) / 0.16);
+        double angle = Math.toRadians(115 * reach + 60 * yank);
+        double shake = age > 0.25 && age < 0.42 ? Math.sin(age * 260) * 0.04 : 0;
+        int shirt = color("Kill Head Rip", 0xFF2F6BFF, fade);
+        int skin = shade(0xFFD9A47C, fade), pants = shade(0xFF2B2F4A, fade), hair = shade(0xFF23160E, fade);
+        List<Quad> quads = new ArrayList<>();
+        for (int leg = -1; leg <= 1; leg += 2) {
+            cube(quads, local(base, f, r, 0, 0.375, leg * 0.125, size), f.scale(0.125 * size),
+                    up.scale(0.375 * size), r.scale(0.12 * size), pants);
+        }
+        cube(quads, local(base, f, r, 0, 1.125, 0, size), f.scale(0.125 * size), up.scale(0.375 * size),
+                r.scale(0.25 * size), shirt);
+        cube(quads, local(base, f, r, 0, 1.75, 0, size), f.scale(0.25 * size), up.scale(0.25 * size),
+                r.scale(0.25 * size), skin);
+        cube(quads, local(base, f, r, -0.02, 1.99, 0, size), f.scale(0.27 * size), up.scale(0.05 * size),
+                r.scale(0.27 * size), hair);
+        Vec3 along = f.scale(Math.sin(angle)).add(up.scale(-Math.cos(angle)));
+        Vec3 across = f.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
+        for (int arm = -1; arm <= 1; arm += 2) {
+            Vec3 shoulder = local(base, f, r, 0, 1.375, arm * 0.36, size);
+            cube(quads, shoulder.add(along.scale(0.25 * size)), along.scale(0.25 * size),
+                    across.scale(0.11 * size), r.scale(0.11 * size), shirt);
+            cube(quads, shoulder.add(along.scale(0.625 * size)), along.scale(0.125 * size),
+                    across.scale(0.11 * size), r.scale(0.11 * size), skin);
+        }
+        // their head: on their neck until the pull, then in your hands
+        Vec3 neck = local(base, f, r, 0.75, 1.75, shake, size);
+        Vec3 held = local(base, f, r, 0.07, 2.38, 0, size);
+        Vec3 head = neck.add(held.subtract(neck).scale(yank));
+        theirHead(quads, head, size, fade);
+        if (age > 0.42F && age < 0.75F) { // red pixels pop out of the neck
+            double t = (age - 0.42) / 0.33;
+            for (int i = 0; i < 16; i++) {
+                double around = i * 2.39996, far = t * (0.35 + (i % 4) * 0.12);
+                Vec3 bit = local(base, f, r, 0.75 + Math.cos(around) * far,
+                        1.55 + t * (1.1 + (i % 3) * 0.3) - t * t * 1.6, Math.sin(around) * far, size);
+                cube(quads, bit, f.scale(0.04 * size), up.scale(0.04 * size), r.scale(0.04 * size),
+                        shade(0xFFE0182D, fade * (float) (1 - t)));
+            }
+        }
+        // far things first, so near things cover them
+        quads.sort((a, b) -> Double.compare(b.distance(), a.distance()));
+        for (Quad quad : quads) {
+            for (Vec3 corner : quad.corners()) point(matrix, out, corner.x, corner.y, corner.z, quad.color());
+        }
+    }
+
+    // a head with a pixel face that looks at you
+    private static void theirHead(List<Quad> quads, Vec3 at, double size, float fade) {
+        double half = 0.26 * size;
+        double long_ = Math.max(0.001, Math.hypot(at.x, at.z));
+        Vec3 front = new Vec3(-at.x / long_, 0, -at.z / long_); // the camera is at 0, 0, 0
+        Vec3 right = new Vec3(front.z, 0, -front.x), up = new Vec3(0, 1, 0);
+        Vec3 x = right.scale(half), y = up.scale(half), z = front.scale(half);
+        Vec3 back = at.subtract(z);
+        face(quads, back, x, y, shade(0xFF23160E, fade));
+        face(quads, at.add(x), z, y, shade(0xFF3B2618, fade));
+        face(quads, at.subtract(x), z, y, shade(0xFF3B2618, fade));
+        face(quads, at.add(y), x, z, shade(0xFF23160E, fade));
+        face(quads, at.subtract(y), x, z, shade(0xFFE0182D, fade));
+        double pixel = half / 4;
+        Vec3 px = right.scale(pixel / 2), py = up.scale(pixel / 2);
+        for (int row = 0; row < 8; row++) {
+            for (int col = 0; col < 8; col++) {
+                int color = switch (FACE[row].charAt(col)) {
+                    case 'h' -> 0xFF2F1E12;
+                    case 'w' -> 0xFFFFFFFF;
+                    case 'e' -> 0xFF3A3AA8;
+                    case 'n' -> 0xFF8A4F38;
+                    case 'm' -> 0xFF4A2618;
+                    case 'S' -> 0xFFC48E68;
+                    default -> 0xFFD9A47C;
+                };
+                Vec3 middle = at.add(z).add(right.scale((col - 3.5) * pixel)).add(up.scale((3.5 - row) * pixel));
+                face(quads, middle, px, py, shade(color, fade));
+            }
+        }
+    }
+
+    private record Quad(Vec3[] corners, int color) {
+        double distance() {
+            double x = 0, y = 0, z = 0;
+            for (Vec3 corner : corners) {
+                x += corner.x / 4;
+                y += corner.y / 4;
+                z += corner.z / 4;
+            }
+            return x * x + y * y + z * z;
+        }
+    }
+
+    private static void face(List<Quad> quads, Vec3 middle, Vec3 a, Vec3 b, int color) {
+        quads.add(new Quad(new Vec3[] {middle.subtract(a).subtract(b), middle.add(a).subtract(b),
+            middle.add(a).add(b), middle.subtract(a).add(b)}, color));
+    }
+
+    // a box from its middle and three half sides, each side a little darker or lighter
+    private static void cube(List<Quad> quads, Vec3 c, Vec3 a, Vec3 b, Vec3 d, int color) {
+        face(quads, c.add(a), b, d, darker(color, 0.8));
+        face(quads, c.subtract(a), b, d, darker(color, 0.8));
+        face(quads, c.add(b), a, d, color);
+        face(quads, c.subtract(b), a, d, darker(color, 0.55));
+        face(quads, c.add(d), a, b, darker(color, 0.9));
+        face(quads, c.subtract(d), a, b, darker(color, 0.7));
+    }
+
+    private static Vec3 local(Vec3 base, Vec3 f, Vec3 r, double forward, double high, double side, double size) {
+        return base.add(f.scale(forward * size)).add(new Vec3(0, high * size, 0)).add(r.scale(side * size));
+    }
+
+    private static double ease(double t) {
+        double x = Math.max(0, Math.min(1, t));
+        return x * x * (3 - 2 * x);
+    }
+
+    private static int shade(int color, float fade) {
+        return Opt.fade(color, Math.max(0, fade) * Opt.factor("Kill Head Rip", "opacity"));
+    }
+
+    private static int darker(int color, double by) {
+        int red = (int) ((color >> 16 & 255) * by), green = (int) ((color >> 8 & 255) * by);
+        return color & 0xFF000000 | red << 16 | green << 8 | (int) ((color & 255) * by);
     }
 }

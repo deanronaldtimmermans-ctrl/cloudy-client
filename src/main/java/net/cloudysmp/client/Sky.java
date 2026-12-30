@@ -21,7 +21,7 @@ final class Sky {
         for (double[] star : STARS) {
             star[0] = random.nextDouble() * Math.PI * 2;
             star[1] = Math.asin(random.nextDouble());
-            star[2] = 0.0012 + random.nextDouble() * random.nextDouble() * 0.0035;
+            star[2] = 0.0008 + random.nextDouble() * random.nextDouble() * 0.0022;
             star[3] = random.nextDouble() * 6;
         }
     }
@@ -86,23 +86,30 @@ final class Sky {
         return t < 0.35 ? blend(c[0], c[1], t / 0.35) : blend(c[1], c[2], (t - 0.35) / 0.65);
     }
 
+    // many thin rows with blended colors, so there are no stripes
     private static void paint(Dome dome, int style, float opacity) {
-        int parts = 24;
-        double[] heights = {-1.5708, -0.5, -0.1, 0.05, 0.18, 0.34, 0.55, 0.8, 1.15, 1.5708};
-        for (int row = 0; row + 1 < heights.length; row++) {
-            int low = argb(shade(style, heights[row]), opacity), high = argb(shade(style, heights[row + 1]), opacity);
+        int parts = 32, rows = 28;
+        for (int row = 0; row < rows; row++) {
+            double low = height(row / (double) rows), high = height((row + 1) / (double) rows);
+            int below = argb(shade(style, low), opacity), above = argb(shade(style, high), opacity);
             for (int i = 0; i < parts; i++) {
                 double a = Math.PI * 2 * i / parts, b = Math.PI * 2 * (i + 1) / parts;
-                dome.patch(a, b, heights[row], heights[row + 1], low, low, high, high);
+                dome.patch(a, b, low, high, below, below, above, above);
             }
         }
     }
 
+    // more rows close to the horizon, where you look most
+    private static double height(double t) {
+        double s = t * 2 - 1;
+        return Math.signum(s) * Math.pow(Math.abs(s), 1.6) * Math.PI / 2;
+    }
+
     private static void stars(Dome dome, float opacity, float amount, double time) {
-        int count = Math.min(STARS.length, (int) (STARS.length * 0.5 * amount));
+        int count = Math.min(STARS.length, (int) (STARS.length * 0.3 * amount));
         for (int i = 0; i < count; i++) {
             double[] s = STARS[i];
-            float twinkle = 0.65F + 0.35F * (float) Math.sin(time * 2 + s[3]);
+            float twinkle = 0.75F + 0.25F * (float) Math.sin(time * 2 + s[3]);
             int color = argb(i % 9 == 0 ? 0xBFD4FF : 0xFFFFFF, opacity * twinkle);
             double wide = s[2] / Math.max(0.2, Math.cos(s[1]));
             dome.patch(s[0] - wide, s[0] + wide, s[1] - s[2], s[1] + s[2], color, color, color, color);
@@ -116,8 +123,8 @@ final class Sky {
             double a = Math.PI * 2 * i / parts, b = Math.PI * 2 * (i + 1) / parts;
             double ha = 0.75 + 0.45 * Math.sin(a), hb = 0.75 + 0.45 * Math.sin(b);
             double wa = 0.2 + 0.07 * Math.sin(a * 5), wb = 0.2 + 0.07 * Math.sin(b * 5);
-            int ca = argb(blend(0x6A3FD0, 0x2FA7D9, 0.5 + 0.5 * Math.sin(a * 3)), opacity * 0.45F);
-            int cb = argb(blend(0x6A3FD0, 0x2FA7D9, 0.5 + 0.5 * Math.sin(b * 3)), opacity * 0.45F);
+            int ca = argb(blend(0x6A3FD0, 0x2FA7D9, 0.5 + 0.5 * Math.sin(a * 3)), opacity * 0.22F);
+            int cb = argb(blend(0x6A3FD0, 0x2FA7D9, 0.5 + 0.5 * Math.sin(b * 3)), opacity * 0.22F);
             dome.patch(a, b, ha - wa, ha, argb(0x6A3FD0, 0), argb(0x6A3FD0, 0), ca, cb);
             dome.patch(a, b, ha, ha + wb, ca, cb, argb(0x6A3FD0, 0), argb(0x6A3FD0, 0));
         }
@@ -131,8 +138,8 @@ final class Sky {
                 double a = Math.PI * 2 * i / parts, b = Math.PI * 2 * (i + 1) / parts;
                 double ha = 0.3 + curtain * 0.18 + 0.09 * Math.sin(a * 4 + time * 0.4 + curtain);
                 double hb = 0.3 + curtain * 0.18 + 0.09 * Math.sin(b * 4 + time * 0.4 + curtain);
-                int ca = argb(rgb, opacity * (float) (0.35 + 0.3 * Math.sin(a * 7 + time + curtain * 2)));
-                int cb = argb(rgb, opacity * (float) (0.35 + 0.3 * Math.sin(b * 7 + time + curtain * 2)));
+                int ca = argb(rgb, opacity * (float) (0.2 + 0.16 * Math.sin(a * 7 + time + curtain * 2)));
+                int cb = argb(rgb, opacity * (float) (0.2 + 0.16 * Math.sin(b * 7 + time + curtain * 2)));
                 int clear = argb(rgb, 0);
                 dome.patch(a, b, ha, (ha + hb) / 2 + 0.26, ca, cb, clear, clear);
             }

@@ -96,7 +96,7 @@ public class MenuScreen extends Screen {
 
     private List<String> category(String name) {
         if (name.equals("Colors")) return List.of(Theme.NAMES);
-        if (name.equals("Cosmetics")) return List.of("Wings", "Cape", "Cloak", "China Hat", "Halo", "Armor HUD");
+        if (name.equals("Cosmetics")) return List.of("Minion Mode", "Wings", "Cape", "Cloak", "China Hat", "Halo", "Armor HUD");
         List<String> out = new ArrayList<>(List.of(Settings.CATEGORIES.get(name)));
         if (name.equals("HUD")) out.add("Armor HUD");
         return out;
@@ -157,54 +157,77 @@ public class MenuScreen extends Screen {
     private long openedAt = System.currentTimeMillis();
     private long lastFrame = openedAt;
 
-    private void home(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        long now = System.currentTimeMillis();
-        float step = Math.min(1.0F, (now - lastFrame) / 120.0F);
-        lastFrame = now;
-        float t = Math.min(1.0F, (now - openedAt) / 260.0F);
-        int slide = Math.round((1 - t) * (1 - t) * (1 - t) * 18);
-        int accent = Theme.light(), deep = Theme.dark();
-
-        // darken the world a little behind the menu
-        g.fill(0, 0, width, height, (int) (0x70 * t) << 24);
-
-        int scale = tileH() >= 90 ? 3 : 2;
-        for (int i = 0; i < 4; i++) {
-            int bx = left() + (i % 2) * (tileW() + 8), by = top() + (i / 2) * (tileH() + 8);
-            boolean hover = inside(mouseX, mouseY, bx, by, tileW(), tileH()) && !overCard(mouseX, mouseY);
-            glow[i] = Math.max(0, Math.min(1, glow[i] + (hover ? step : -step)));
-            int x = bx + (i % 2 == 0 ? -slide : slide), y = by + (i < 2 ? -slide : slide);
-
-            // colored edge, then a top to bottom fade
-            soft(g, x, y, tileW(), tileH(), mix(0xFF2A2A33, accent, glow[i]), mix(0xFF1C1C22, deep, glow[i]));
-            soft(g, x + 1, y + 1, tileW() - 2, tileH() - 2,
-                    mix(0xF61A1822, mix(0xFF1A1822, deep, 0.45F), glow[i]), 0xF609090C);
-
-            int cx = x + (i % 2 == 0 ? tileW() * 2 / 5 : tileW() * 3 / 5);
-            int cy = y + (i < 2 ? tileH() * 2 / 5 : tileH() * 3 / 5) - Math.round(glow[i] * 3);
-            int iy = cy - 8;
-            icon(g, ICONS[i], cx - 11 * scale / 2, iy - 11 * scale / 2 + 1, scale, deep);
-            icon(g, ICONS[i], cx - 11 * scale / 2, iy - 11 * scale / 2, scale, mix(accent, 0xFFFFFFFF, 0.25F + glow[i] * 0.4F));
-            centered(g, "\u00a7l" + TILE_NAMES[i], cx, cy + 14, 0xFFFFFFFF);
-        }
-
-        int x = width / 2 - 40, y = height / 2 - 34;
-        // the accent edge around the middle card slowly pulses
-        float pulse = 0.5F + 0.5F * (float) Math.sin(now / 500.0);
-        soft(g, x - 5, y - 5, 90, 78, 0xFF000000, 0xFF000000);
-        soft(g, x - 1, y - 1, 82, 70, mix(accent, deep, pulse), 0xFF24242C);
-        soft(g, x, y, 80, 68, 0xFF23212B, 0xFF121216);
-        var player = Minecraft.getInstance().player;
-        String name = player == null ? "Player" : player.getName().getString();
-        soft(g, width / 2 - 15, y + 7, 30, 30, accent, deep);
-        centered(g, "\u00a7l" + name.substring(0, 1).toUpperCase(), width / 2, y + 18, 0xFFFFFFFF);
-        centered(g, font.plainSubstrByWidth(name, 74), width / 2, y + 42, 0xFFFFFFFF);
-        centered(g, "BlxnK client", width / 2, y + 54, mix(accent, 0xFF8A8A94, 0.4F));
+    private int homeTileW() {
+        return Math.min(80, (width - 48) / 4);
     }
 
-    // flat rounded box, only a few rectangles so it stays fast
+    private int homeX(int i) {
+        return width / 2 - (4 * homeTileW() + 24) / 2 + i * (homeTileW() + 8);
+    }
+
+    private int homeY() {
+        return height / 2 - 28;
+    }
+
+    private void home(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        long now = System.currentTimeMillis();
+        float step = Math.min(1.0F, (now - lastFrame) / 110.0F);
+        lastFrame = now;
+        int accent = Theme.light();
+        float open = ease((now - openedAt) / 300.0F);
+        int w = 4 * homeTileW() + 24 + 24, x = width / 2 - w / 2, y = homeY() - 62;
+
+        g.fill(0, 0, width, height, (int) (0x30 * open) << 24);
+        int rise = Math.round((1 - open) * 14);
+        Theme.glass(g, x, y + rise, w, 172, 0x55101018, 0x55FFFFFF);
+
+        // title
+        g.pose().pushMatrix();
+        g.pose().translate(width / 2.0F, y + 14 + rise);
+        g.pose().scale(2.2F, 2.2F);
+        int half = font.width("\u00a7lBlxnK") / 2;
+        g.text(font, "\u00a7lB", -half, 0, accent);
+        g.text(font, "\u00a7llxnK", -half + font.width("\u00a7lB"), 0, 0xFFFFFFFF);
+        g.pose().popMatrix();
+        var player = Minecraft.getInstance().player;
+        String name = player == null ? "Player" : player.getName().getString();
+        centered(g, "Welcome, " + name, width / 2, y + 40 + rise, 0xFFD0D0DA);
+
+        for (int i = 0; i < 4; i++) {
+            float in = ease((now - openedAt - 60 - i * 55) / 260.0F);
+            boolean hover = inside(mouseX, mouseY, homeX(i), homeY(), homeTileW(), 90);
+            glow[i] = Math.max(0, Math.min(1, glow[i] + (hover ? step : -step)));
+            int tx = homeX(i), ty = homeY() + Math.round((1 - in) * 22 - glow[i] * 4) + rise;
+            if (in <= 0) continue;
+            int tint = mix(0x30FFFFFF, (Theme.dark() & 0xFFFFFF) | 0x80000000, glow[i]);
+            Theme.glass(g, tx, ty, homeTileW(), 90, tint, mix(0x40FFFFFF, accent, glow[i]));
+            int scale = homeTileW() >= 60 ? 3 : 2;
+            icon(g, ICONS[i], tx + homeTileW() / 2 - 11 * scale / 2, ty + 18, scale,
+                    mix(0xFFEDE8F5, mix(accent, 0xFFFFFFFF, 0.55F), glow[i]));
+            centered(g, TILE_NAMES[i], tx + homeTileW() / 2, ty + 68, 0xFFFFFFFF);
+            int line = Math.round(glow[i] * (homeTileW() - 30));
+            g.fill(tx + homeTileW() / 2 - line / 2, ty + 81, tx + homeTileW() / 2 + line / 2, ty + 83, accent);
+        }
+        centered(g, "Esc to close", width / 2, y + 156 + rise, 0x90FFFFFF);
+    }
+
+    private static float ease(float t) {
+        float left = 1 - Math.max(0, Math.min(1, t));
+        return 1 - left * left * left;
+    }
+
+    // selected tab and button, glassy in the theme color
     private static void soft(GuiGraphicsExtractor g, int x, int y, int w, int h, int top, int bottom) {
-        Theme.box(g, x, y, w, h, mix(top, bottom, 0.4F));
+        Theme.box(g, x, y, w, h, Opt.fade(mix(top, bottom, 0.4F), 0.8F));
+    }
+
+    private static int mix(int a, int b, float t) {
+        int out = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+            int from = (a >>> shift) & 255, to = (b >>> shift) & 255;
+            out |= Math.round(from + (to - from) * t) << shift;
+        }
+        return out;
     }
 
     private static void icon(GuiGraphicsExtractor g, String[] art, int x, int y, int scale, int color) {
@@ -217,19 +240,6 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static int mix(int a, int b, float t) {
-        int out = 0;
-        for (int shift = 0; shift < 32; shift += 8) {
-            int from = (a >>> shift) & 255, to = (b >>> shift) & 255;
-            out |= Math.round(from + (to - from) * t) << shift;
-        }
-        return out;
-    }
-
-    private boolean overCard(double mx, double my) {
-        return inside(mx, my, width / 2 - 44, height / 2 - 38, 88, 76);
-    }
-
     private void centered(GuiGraphicsExtractor g, String text, int x, int y, int color) {
         g.text(font, text, x - font.width(text) / 2, y, color);
     }
@@ -237,19 +247,18 @@ public class MenuScreen extends Screen {
     private void list(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = left(), y = top(), w = panelW(), h = panelH();
         int accent = Theme.light(), deep = Theme.dark();
-        g.fill(0, 0, width, height, 0x70000000);
-        soft(g, x - 1, y - 1, w + 2, h + 2, accent, 0xFF1C1C24);
-        soft(g, x, y, w, h, 0xFF121118, 0xFF08080B);
+        g.fill(0, 0, width, height, 0x28000000);
+        Theme.glass(g, x, y, w, h, 0x70101018, 0x55FFFFFF);
 
         // header
-        Theme.box(g, x + 8, y + 9, 24, 24, 0xFF1D1C24);
+        Theme.glass(g, x + 8, y + 9, 24, 24, 0x30FFFFFF, 0x40FFFFFF);
         g.text(font, "<", x + 17, y + 17, 0xFFFFFFFF);
         String title = page == Page.MODELS ? "3D Models"
                 : page == Page.VISUALS ? "Visuals" : page == Page.SETTINGS ? "Settings" : "Themes";
         g.text(font, "\u00a7l" + title, x + 40, y + 11, 0xFFFFFFFF);
         g.text(font, page == Page.THEMES ? "Pick a color" : "BlxnK client", x + 40, y + 23, 0xFF8E8E96);
-        if (search.visible) Theme.box(g, x + w - 112, y + 11, 104, 22, 0xFF1D1C24);
-        g.fill(x + 8, y + TOP - 4, x + w - 8, y + TOP - 3, 0xFF23222C);
+        if (search.visible) Theme.glass(g, x + w - 112, y + 11, 104, 22, 0x60000000, 0x40FFFFFF);
+        g.fill(x + 8, y + TOP - 4, x + w - 8, y + TOP - 3, 0x30FFFFFF);
 
         // tabs on the left
         String[] tabs = tabs();
@@ -258,7 +267,7 @@ public class MenuScreen extends Screen {
             boolean chosen = query.isEmpty() && i == tab;
             boolean hover = inside(mouseX, mouseY, x + 8, ty, SIDE - 14, 20);
             if (chosen) soft(g, x + 8, ty, SIDE - 14, 20, accent, deep);
-            else if (hover) Theme.box(g, x + 8, ty, SIDE - 14, 20, 0xFF1D1C24);
+            else if (hover) Theme.glass(g, x + 8, ty, SIDE - 14, 20, 0x30FFFFFF, 0x30FFFFFF);
             g.text(font, tabs[i], x + 15, ty + 6, chosen ? 0xFFFFFFFF : 0xFFB4B4BE);
         }
 
@@ -277,12 +286,12 @@ public class MenuScreen extends Screen {
             boolean theme = page == Page.THEMES;
             boolean active = theme ? Settings.get("theme", "Purple").equals(name) : Settings.on(name);
             boolean hover = inside(mouseX, mouseY, cx, cy, cw, STEP - 4);
-            Theme.box(g, cx, cy, cw, STEP - 4, hover ? 0xFF22212B : active ? 0xFF1C1A25 : 0xFF151419);
-            if (active) g.fill(cx, cy + 8, cx + 2, cy + STEP - 12, accent);
+            Theme.glass(g, cx, cy, cw, STEP - 4, hover ? 0x40FFFFFF : active ? 0x38FFFFFF : 0x1CFFFFFF,
+                    active ? accent : 0x2CFFFFFF);
             g.text(font, font.plainSubstrByWidth("\u00a7l" + name, cw - 26), cx + 9, cy + 7,
                     theme ? Theme.light(i) : 0xFFFFFFFF);
             String below = theme ? (active ? "Selected" : "Click to use") : Descriptions.TEXT.get(name);
-            g.text(font, font.plainSubstrByWidth(below, cw - (theme ? 14 : 44)), cx + 9, cy + 20, 0xFF7C7C87);
+            g.text(font, font.plainSubstrByWidth(below, cw - (theme ? 14 : 44)), cx + 9, cy + 20, 0xFFB6B6C4);
             if (theme) continue;
             // three dots open the settings, same as a right click
             for (int dot = 0; dot < 3; dot++) {
@@ -291,7 +300,7 @@ public class MenuScreen extends Screen {
             Theme.box(g, cx + cw - 30, cy + 19, 23, 11, active ? accent : 0xFF2E2D38);
             Theme.box(g, active ? cx + cw - 17 : cx + cw - 29, cy + 20, 9, 9, 0xFFF4F4F8);
         }
-        centered(g, "Click: on or off   Right click or ...: change", x + SIDE + (w - SIDE - 8) / 2, y + h - 11, 0xFF5E5E69);
+        centered(g, "Click: on or off   Right click or ...: change", x + SIDE + (w - SIDE - 8) / 2, y + h - 11, 0xFF9A9AAA);
         if (cards.isEmpty()) g.text(font, "Nothing found", x + SIDE + 8, y + TOP + 12, 0xFF85858F);
         if (maxScroll() > 0) {
             int track = rowsShown() * STEP - 4;
@@ -313,11 +322,9 @@ public class MenuScreen extends Screen {
             return true;
         }
         if (page == Page.HOME) {
-            if (overCard(mx, my)) return true;
-            Page[] pages = {Page.VISUALS, Page.MODELS, Page.SETTINGS, Page.THEMES};
+                        Page[] pages = {Page.VISUALS, Page.MODELS, Page.SETTINGS, Page.THEMES};
             for (int i = 0; i < 4; i++) {
-                int x = left() + (i % 2) * (tileW() + 8), y = top() + (i / 2) * (tileH() + 8);
-                if (inside(mx, my, x, y, tileW(), tileH())) {
+                if (inside(mx, my, homeX(i), homeY(), homeTileW(), 90)) {
                     open(pages[i]);
                     return true;
                 }

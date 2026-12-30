@@ -59,7 +59,7 @@ public final class Spotify {
     }
 
     private static boolean wanted() {
-        return Settings.on("Spotify Now Playing") || Settings.on("Spotify Lyrics");
+        return Settings.on("Spotify Now Playing") || Settings.on("Spotify Lyrics") || Settings.on("Sky Lyrics");
     }
 
     private static void loop() {
@@ -250,30 +250,40 @@ public final class Spotify {
     private static long changedAt;
 
     // previous line, current line and next line in one soft panel
-    static void lyrics(GuiGraphicsExtractor g, Font font, int x, int y, int w, float background,
-            int accent) {
-        List<Line> now = lines;
+    record Now(String before, String current, String after, float progress, float fade, long age, boolean synced) {}
+
+    // the line being sung and the ones around it
+    static Now now() {
+        List<Line> all = lines;
         String before = "", current = status, after = "";
         float progress = 0;
-        if (!now.isEmpty()) {
+        if (!all.isEmpty()) {
             long at = position();
             int index = -1;
-            for (int i = 0; i < now.size() && now.get(i).time() <= at; i++) index = i;
-            current = index < 0 ? "" : now.get(index).text();
-            before = index > 0 ? now.get(index - 1).text() : "";
-            after = index + 1 < now.size() ? now.get(index + 1).text() : "";
-            if (index >= 0 && index + 1 < now.size()) {
-                long start = now.get(index).time(), end = now.get(index + 1).time();
+            for (int i = 0; i < all.size() && all.get(i).time() <= at; i++) index = i;
+            current = index < 0 ? "" : all.get(index).text();
+            before = index > 0 ? all.get(index - 1).text() : "";
+            after = index + 1 < all.size() ? all.get(index + 1).text() : "";
+            if (index >= 0 && index + 1 < all.size()) {
+                long start = all.get(index).time(), end = all.get(index + 1).time();
                 progress = Math.min(1.0F, (at - start) / (float) Math.max(1, end - start));
             }
             if (current.isEmpty()) current = "\u266a \u266a \u266a";
         }
-        if (current.isEmpty()) return;
         if (!current.equals(shownLine)) {
             shownLine = current;
             changedAt = System.currentTimeMillis();
         }
         float fade = Math.min(1.0F, (System.currentTimeMillis() - changedAt) / 250.0F);
+        return new Now(before, current, after, progress, fade, System.currentTimeMillis() - changedAt, !all.isEmpty());
+    }
+
+    static void lyrics(GuiGraphicsExtractor g, Font font, int x, int y, int w, float background,
+            int accent) {
+        Now now = now();
+        String before = now.before(), current = now.current(), after = now.after();
+        float progress = now.progress(), fade = now.fade();
+        if (current.isEmpty()) return;
 
         if (background > 0) Theme.box(g, x, y, w, 48, Opt.fade(0xB0080809, background));
         int middle = x + w / 2;

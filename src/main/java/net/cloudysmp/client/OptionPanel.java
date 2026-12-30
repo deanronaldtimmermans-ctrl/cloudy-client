@@ -35,8 +35,7 @@ final class OptionPanel {
     void draw(GuiGraphicsExtractor g, Font font, int mouseX, int mouseY) {
         if (held != null) slide(mouseX);
         int h = height();
-        Theme.box(g, x - 1, y - 1, W + 2, h + 2, Theme.light());
-        Theme.box(g, x, y, W, h, 0xFF0C0C10);
+        Theme.glass(g, x, y, W, h, 0xF8101016, Theme.light());
         g.text(font, font.plainSubstrByWidth("\u00a7l" + name, W - 24), x + 8, y + 7, 0xFFFFFFFF);
         g.text(font, "x", x + W - 13, y + 7, 0xFF9A9AA2);
         int row = y + 22;

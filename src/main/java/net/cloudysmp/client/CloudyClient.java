@@ -9,6 +9,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -58,8 +59,19 @@ public class CloudyClient implements ClientModInitializer {
                 "key.cloudyclient.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C,
                 KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> world(mc, zoom.isDown()));
+        // hide the normal crosshair while one of ours is on
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, delta) -> {
+            if (!ownCrosshair()) original.extractRenderState(graphics, delta);
+        });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("cloudyclient", "hud"),
                 (graphics, delta) -> drawHud(graphics));
+    }
+
+    private static boolean ownCrosshair() {
+        for (String name : Settings.CATEGORIES.get("Crosshair")) {
+            if (Settings.on(name)) return true;
+        }
+        return false;
     }
 
     private static final long STARTED = System.currentTimeMillis();
@@ -108,7 +120,7 @@ public class CloudyClient implements ClientModInitializer {
             wy += 11 * size;
         }
 
-        crosshair(g, w / 2, h / 2);
+        if (mc.options.getCameraType().isFirstPerson()) crosshair(g, w / 2, h / 2);
 
     }
 

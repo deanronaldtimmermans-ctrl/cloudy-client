@@ -22,6 +22,7 @@ public final class Cosmetics {
         boolean wings = Settings.on("Wings"), hat = Settings.on("China Hat"), halo = Settings.on("Halo");
         if (p != null) {
             Sky.render(context);
+            SkyLyrics.render(context, p);
             KillFx.render(context);
             SwingBlock.swing(context);
         }
@@ -43,6 +44,8 @@ public final class Cosmetics {
         double wingSize = Opt.factor("Wings", "size"), wingUp = Opt.get("Wings", "height") / 100.0;
         double flapTime = time * Opt.factor("Wings", "speed");
         Style wingStyle = Style.of("Wings"), hatStyle = Style.of("China Hat"), haloStyle = Style.of("Halo");
+
+        Mini.anchor(feet.x, feet.y, feet.z);
 
         PoseStack pose = context.poseStack();
         context.submitNodeCollector().submitCustomGeometry(pose, RenderTypes.debugQuads(), (matrix, out) -> {
@@ -137,7 +140,7 @@ public final class Cosmetics {
             double back = behind + point[0] * size * Math.sin(flap) + depth;
             double px = x - Math.cos(yaw) * sideways + Math.sin(yaw) * back;
             double pz = z - Math.sin(yaw) * sideways - Math.cos(yaw) * back;
-            out.addVertex(matrix, (float) px, (float) (y + point[1] * size), (float) pz)
+            out.addVertex(matrix, Mini.x(px), Mini.y(y + point[1] * size), Mini.z(pz))
                     .setColor(style.apply(color));
         }
 
@@ -156,7 +159,7 @@ public final class Cosmetics {
             double f = front * Math.cos(pitch) + up * Math.sin(pitch);
             double px = x - Math.cos(yaw) * right - Math.sin(yaw) * f;
             double pz = z - Math.sin(yaw) * right + Math.cos(yaw) * f;
-            out.addVertex(matrix, (float) px, (float) (y + u), (float) pz).setColor(color);
+            out.addVertex(matrix, Mini.x(px), Mini.y(y + u), Mini.z(pz)).setColor(color);
         }
     }
 

@@ -39,6 +39,30 @@ public final class Theme {
         g.text(font, text, x, y, Opt.fade(color, opacity));
     }
 
+    // see-through pane with a bright rim, like glass
+    static void glass(GuiGraphicsExtractor g, int x, int y, int w, int h, int tint, int rim) {
+        int[] corner = {5, 3, 2, 1, 1};
+        int shine = 0x0CFFFFFF;
+        g.fill(x, y + 5, x + w, y + h - 5, tint);
+        g.fill(x + 1, y + 5, x + w - 1, y + Math.max(5, h * 2 / 5), shine);
+        g.fill(x, y + 5, x + 1, y + h - 5, rim);
+        g.fill(x + w - 1, y + 5, x + w, y + h - 5, rim);
+        for (int row = 0; row < 5; row++) {
+            int in = corner[row], before = row == 0 ? w / 2 : corner[row - 1];
+            for (int side = 0; side < 2; side++) {
+                int ry = side == 0 ? y + row : y + h - 1 - row;
+                g.fill(x + in, ry, x + w - in, ry + 1, tint);
+                if (row == 0) {
+                    g.fill(x + in, ry, x + w - in, ry + 1, side == 0 ? rim : Opt.fade(rim, 0.6F));
+                } else {
+                    int step = Math.max(1, before - in);
+                    g.fill(x + in, ry, x + in + step, ry + 1, rim);
+                    g.fill(x + w - in - step, ry, x + w - in, ry + 1, rim);
+                }
+            }
+        }
+    }
+
     // rounded box
     public static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         int[] corner = {4, 2, 1, 1};

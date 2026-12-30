@@ -42,7 +42,7 @@ public final class Opt {
         if (isWidget(name) || isLine(name)) return true;
         if (name.endsWith("Warning") || name.equals("Break Reminder")) return true;
         if (name.equals("Wings") || name.equals("Cape") || name.equals("Cloak") || name.equals("China Hat")
-                || name.equals("Halo") || in("Cool FX", name) || in("Kill Effects", name) || in("Swing", name)) return true;
+                || name.equals("Halo") || in("Cool FX", name) || in("Kill Effects", name) || in("Swing", name) || name.equals("Sky Lyrics")) return true;
         return name.endsWith("Crosshair") || name.equals("Screen Frame");
     }
 
@@ -84,6 +84,13 @@ public final class Opt {
             out.add(OPACITY);
             out.add(new Setting("thick", "Thickness", 1, 12, 1, 3, ""));
             out.add(percent("fill", "Fill", 0, 60, 0));
+        } else if (name.equals("Minion Mode")) {
+            out.add(percent("size", "How small", 25, 90, 50));
+        } else if (name.equals("Sky Lyrics")) {
+            out.add(OPACITY);
+            out.add(percent("size", "Size", 50, 300, 100));
+            out.add(new Setting("height", "Height in the sky", 0, 20, 1, 5, ""));
+            out.add(new Setting("distance", "Distance", 6, 40, 1, 14, " blocks"));
         } else if (name.equals("Custom Sky")) {
             out.add(new Setting("style", "Style", 0, Sky.STYLES.length - 1, 1, 0, ""));
             out.add(OPACITY);

@@ -2,6 +2,6 @@
   "required": true,
   "package": "net.cloudysmp.client.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["HandsMixin", "FireMixin"],
+  "client": ["HandsMixin", "FireMixin", "MinionMixin"],
   "injectors": { "defaultRequire": 0 }
 }

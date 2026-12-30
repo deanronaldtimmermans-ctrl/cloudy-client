@@ -83,12 +83,15 @@ public final class Descriptions {
         TEXT.put("Module List", "Active features, top right");
         TEXT.put("Player Card", "Your name and health");
         TEXT.put("HUD", "Screen widgets");
+        TEXT.put("Minion Mode", "You look tiny, press F5");
+        TEXT.put("Sky Lyrics", "Big lyrics in the world");
         TEXT.put("Custom Sky", "Paint your own sky");
         TEXT.put("Sky", "Custom skies");
         TEXT.put("Kill Shockwave", "Rings blast over the ground");
         TEXT.put("Kill Vortex", "Sucks in, then pops");
         TEXT.put("Kill Firework", "Fireworks on a kill");
         TEXT.put("Kill Skull", "A skull floats up");
+        TEXT.put("Kill Head Rip", "You pull their head off");
         TEXT.put("Swing Effect", "A streak when you swing");
         TEXT.put("Block Outline", "Your own block outline");
         TEXT.put("Swing", "Swing and block");
