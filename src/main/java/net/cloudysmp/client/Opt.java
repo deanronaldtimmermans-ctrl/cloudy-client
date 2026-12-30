@@ -41,7 +41,7 @@ public final class Opt {
     static boolean hasColor(String name) {
         if (isWidget(name) || isLine(name)) return true;
         if (name.endsWith("Warning") || name.equals("Break Reminder")) return true;
-        if (name.equals("Wings") || name.equals("China Hat") || name.equals("Halo") || in("Cool FX", name) || in("Kill Effects", name)) return true;
+        if (name.equals("Wings") || name.equals("China Hat") || name.equals("Halo") || in("Cool FX", name) || in("Kill Effects", name) || in("Swing", name)) return true;
         return name.endsWith("Crosshair") || name.equals("Screen Frame");
     }
 
@@ -74,6 +74,15 @@ public final class Opt {
         } else if (in("Kill Effects", name)) {
             out.add(OPACITY);
             out.add(percent("size", "Size", 50, 300, 100));
+        } else if (name.equals("Swing Effect")) {
+            out.add(new Setting("style", "Style", 0, SwingBlock.STYLES.length - 1, 1, 0, ""));
+            out.add(OPACITY);
+            out.add(percent("size", "Size", 50, 200, 100));
+            out.add(percent("thick", "Thickness", 25, 300, 100));
+        } else if (name.equals("Block Outline")) {
+            out.add(OPACITY);
+            out.add(new Setting("thick", "Thickness", 1, 12, 1, 3, ""));
+            out.add(percent("fill", "Fill", 0, 60, 0));
         } else if (name.equals("Custom Shield")) {
             out.add(new Setting("height", "Shield height (low = lower)", -80, 30, 2, -20, ""));
             out.add(percent("size", "Shield size", 30, 140, 100));

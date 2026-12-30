@@ -56,7 +56,7 @@ public class MenuScreen extends Screen {
 
     private String[] tabs() {
         return switch (page) {
-            case VISUALS -> new String[] {"CPvP", "Kill Effects", "Effects", "World", "Crosshair"};
+            case VISUALS -> new String[] {"CPvP", "Swing", "Kill Effects", "Effects", "World", "Crosshair"};
             case MODELS -> new String[] {"Cosmetics", "Cool FX"};
             case SETTINGS -> new String[] {"HUD", "Spotify", "Info", "Gear", "Items", "Style"};
             case THEMES -> new String[] {"Colors"};

@@ -83,6 +83,9 @@ public final class Descriptions {
         TEXT.put("Module List", "Active features, top right");
         TEXT.put("Player Card", "Your name and health");
         TEXT.put("HUD", "Screen widgets");
+        TEXT.put("Swing Effect", "A streak when you swing");
+        TEXT.put("Block Outline", "Your own block outline");
+        TEXT.put("Swing", "Swing and block");
         TEXT.put("Kill Lightning", "Lightning when you kill");
         TEXT.put("Kill Burst", "Sparks explode on a kill");
         TEXT.put("Kill Soul", "Rings float up on a kill");

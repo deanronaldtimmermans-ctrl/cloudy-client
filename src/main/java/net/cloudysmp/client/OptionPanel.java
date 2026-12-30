@@ -49,7 +49,7 @@ final class OptionPanel {
         }
         for (Opt.Setting s : settings) {
             int value = Opt.get(name, s.key());
-            String shown = value + s.unit();
+            String shown = s.key().equals("style") ? SwingBlock.STYLES[value] : value + s.unit();
             g.text(font, s.label(), x + 8, row, 0xFFC8C8D0);
             g.text(font, shown, x + W - 8 - font.width(shown), row, 0xFFFFFFFF);
             int bar = W - 16;
