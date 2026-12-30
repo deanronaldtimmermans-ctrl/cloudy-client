@@ -3,6 +3,8 @@ package net.cloudysmp.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -16,9 +18,12 @@ import net.minecraft.world.phys.Vec3;
 
 // Their skin stands up, a copy of you (in your skin) pulls the head off and holds it up. Only you see it.
 final class HeadRip {
-    static final long SHOW = 4800;
+    static final long SHOW = 6900;
+    private static final float RIP = 4800; // how long the pull itself takes, the anvil comes after
+    private static final float HIT = 0.95F; // when the anvil reaches the body, in parts of RIP
 
     private static long screamed; // start time of the last kill that screamed
+    private static long clanged; // and of the last one the anvil landed on
 
     record Skin(Identifier texture, boolean slim) {}
 
@@ -33,13 +38,22 @@ final class HeadRip {
         return new Skin(Identifier.withDefaultNamespace("textures/entity/player/wide/steve.png"), false);
     }
 
-    // a goat scream, once for every kill
+    // a goat scream and later the anvil, once for every kill
     static void sound(long start, long now) {
-        float age = (now - start) / (float) SHOW;
-        if (start == screamed || age < 0.28F || age > 0.45F) return;
-        screamed = start;
-        Minecraft.getInstance().getSoundManager()
-                .play(SimpleSoundInstance.forUI(SoundEvents.GOAT_SCREAMING_AMBIENT, 1.0F));
+        float age = (now - start) / RIP;
+        if (start != screamed && age >= 0.28F && age <= 0.45F) {
+            screamed = start;
+            play(SimpleSoundInstance.forUI(SoundEvents.GOAT_SCREAMING_AMBIENT, 1.0F));
+        }
+        if (start != clanged && age >= HIT) {
+            clanged = start;
+            play(SimpleSoundInstance.forUI(SoundEvents.ANVIL_LAND, 0.9F));
+            play(SimpleSoundInstance.forUI(SoundEvents.GENERIC_EXPLODE, 1.0F));
+        }
+    }
+
+    private static void play(SimpleSoundInstance sound) {
+        Minecraft.getInstance().getSoundManager().play(sound);
     }
 
     // one of the two characters: where the feet are, which way it faces, and how far it is still lying down
@@ -59,22 +73,28 @@ final class HeadRip {
         }
     }
 
-    static void render(LevelRenderContext context, Vec3 at, float age, Vec3 sideways, Skin theirs) {
+    static void render(LevelRenderContext context, Vec3 at, float part, Vec3 sideways, Skin theirs) {
         var me = Minecraft.getInstance().player;
-        if (me == null || age >= 1) return;
+        if (me == null || part >= 1) return;
+        float end = SHOW / RIP;
+        float age = part * (SHOW / RIP); // 1 is the moment the pull is over
         Skin mine = skin(me);
         double size = Opt.factor("Kill Head Rip", "size");
         double px = 0.9375 / 16 * size; // one skin pixel in blocks
-        float fade = Math.max(0, Math.min(1, Math.min(age * 14, (1 - age) * 6)))
+        float fade = Math.max(0, Math.min(1, Math.min(age * 14, (end - age) * 6)))
                 * Opt.factor("Kill Head Rip", "opacity");
         int tint = Opt.fade(0xFFFFFFFF, fade);
 
         double rise = ease(age / 0.17), reach = ease((age - 0.17) / 0.11), yank = ease((age - 0.45) / 0.31);
         boolean screaming = age > 0.28F && age < 0.45F;
+        double fall = Math.max(0, Math.min(1, (age - 0.83) / (HIT - 0.83)));
+        double drop = ease((age - HIT) / 0.03); // the anvil goes through to the ground
+        double walk = yank > 0 && yank < 1 ? Math.sin(yank * Math.PI * 4) * 0.55 : 0;
         double shake = screaming ? Math.sin(age * 420) * 0.6 : 0;
         Frame them = Frame.of(at, sideways.scale(-1), px, Math.toRadians(88) * (1 - rise));
         // your copy walks backwards while pulling, so the cheese gets long
-        Frame you = Frame.of(at.subtract(sideways.scale((10 + 16 * yank) * px)), sideways, px, 0);
+        Frame you = Frame.of(at.subtract(sideways.scale((10 + 16 * yank) * px)), sideways, px,
+                0.17 * Math.sin(yank * Math.PI * 0.85)); // leans back while pulling
         double angle = Math.toRadians(115 * reach + 30 * yank);
 
         // their head: on the neck until the pull, then in your hands
@@ -93,7 +113,8 @@ final class HeadRip {
 
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),
                 RenderTypes.entityTranslucent(theirs.texture()), (matrix, out) -> {
-            body(matrix, out, them, theirs.slim(), 0, tint);
+            if (age < HIT) body(matrix, out, them, theirs.slim(), 0, 0, tint);
+            else pieces(matrix, out, them, theirs.slim(), (age - HIT) * RIP / 1000, tint);
             for (int layer = 0; layer < 2; layer++) {
                 double half = (4 + layer * 0.4) * px;
                 box(matrix, out, head, look.scale(half), lookUp.scale(half), lookRight.scale(half),
@@ -102,7 +123,7 @@ final class HeadRip {
         });
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),
                 RenderTypes.entityTranslucent(mine.texture()), (matrix, out) -> {
-            body(matrix, out, you, mine.slim(), angle, tint);
+            body(matrix, out, you, mine.slim(), angle, walk, tint);
             for (int layer = 0; layer < 2; layer++) {
                 double half = (4 + layer * 0.4) * px;
                 box(matrix, out, myHead, headFront.scale(half), UP.scale(half), headRight.scale(half),
@@ -114,8 +135,12 @@ final class HeadRip {
         int yellow = Opt.fade(0xFF000000 | cheese, fade);
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(),
                 (matrix, out) -> {
+            shadow(matrix, out, you.feet(), 7 * px, fade);
+            shadow(matrix, out, at, (7 + 4 * fall) * px, fade);
             if (screaming) scream(matrix, out, you, headFront, age, fade);
-            if (age > 0.45F) cheese(matrix, out, them, head, age, yellow);
+            if (age > 0.45F && age < HIT) cheese(matrix, out, them, head, age, yellow);
+            if (age > 0.83F) anvil(matrix, out, at, sideways, px, fall, drop, age, fade);
+            if (age >= HIT) explosion(matrix, out, at, px, (age - HIT) * RIP / 1000, fade);
         });
     }
 
@@ -189,7 +214,7 @@ final class HeadRip {
 
     // body, legs and arms in the skin's own layout; angle lifts the arms forward and up
     private static void body(PoseStack.Pose matrix, VertexConsumer out, Frame f, boolean slim, double angle,
-            int tint) {
+            double walk, int tint) {
         double px = f.px();
         int wide = slim ? 3 : 4;
         for (int layer = 0; layer < 2; layer++) {
@@ -197,11 +222,16 @@ final class HeadRip {
             Vec3 front = f.turn(1, 0), up = f.turn(0, 1);
             box(matrix, out, f.at(0, 18, 0), front.scale((2 + grow) * px), up.scale((6 + grow) * px),
                     f.right().scale((4 + grow) * px), 16, 16 + layer * 16, 8, 12, 4, tint);
-            // right leg, then left leg
-            box(matrix, out, f.at(0, 6, 2), front.scale((2 + grow) * px), up.scale((6 + grow) * px),
-                    f.right().scale((2 + grow) * px), 0, 16 + layer * 16, 4, 12, 4, tint);
-            box(matrix, out, f.at(0, 6, -2), front.scale((2 + grow) * px), up.scale((6 + grow) * px),
-                    f.right().scale((2 + grow) * px), layer == 0 ? 16 : 0, 48, 4, 12, 4, tint);
+            // right leg, then left leg; they swing while walking
+            for (int leg = 1; leg >= -1; leg -= 2) {
+                double swing = leg * walk;
+                Vec3 down = f.turn(Math.sin(swing), -Math.cos(swing));
+                Vec3 ahead = f.turn(Math.cos(swing), Math.sin(swing));
+                int u = leg == 1 || layer == 1 ? 0 : 16;
+                int v = leg == 1 ? 16 + layer * 16 : 48;
+                box(matrix, out, f.at(0, 12, leg * 2).add(down.scale(6 * px)), ahead.scale((2 + grow) * px),
+                        down.scale(-(6 + grow) * px), f.right().scale((2 + grow) * px), u, v, 4, 12, 4, tint);
+            }
             Vec3 along = f.turn(Math.sin(angle), -Math.cos(angle));
             Vec3 across = f.turn(Math.cos(angle), Math.sin(angle));
             for (int arm = 1; arm >= -1; arm -= 2) {
@@ -253,6 +283,101 @@ final class HeadRip {
                 c.subtract(a).add(b)}) {
             out.addVertex(matrix, (float) p.x, (float) p.y, (float) p.z).setColor(color);
         }
+    }
+
+    private static void shadow(PoseStack.Pose matrix, VertexConsumer out, Vec3 feet, double half, float fade) {
+        for (int ring = 0; ring < 3; ring++) {
+            double size = half * (1 - ring * 0.25);
+            plain(matrix, out, feet.add(UP.scale(0.012 + ring * 0.002)), new Vec3(size, 0, 0), new Vec3(0, 0, size),
+                    Opt.fade(0x38000000, fade));
+        }
+    }
+
+    // a real anvil shape that drops on the body and kicks up dust
+    private static void anvil(PoseStack.Pose matrix, VertexConsumer out, Vec3 at, Vec3 front, double px,
+            double fall, double drop, float age, float fade) {
+        double bottom = fall < 1 ? 80 - 56 * fall * fall : 24 * (1 - drop);
+        double bounce = age > HIT + 0.035F && age < HIT + 0.09F
+                ? Math.sin((age - HIT - 0.035) / 0.055 * Math.PI) * 2.5 : 0;
+        Vec3 right = new Vec3(-front.z, 0, front.x);
+        // from, to, half width, half length in anvil pixels
+        double[][] parts = {{0, 4, 6, 6}, {4, 5, 4, 5}, {5, 10, 2, 4}, {10, 16, 5, 8}};
+        List<Face> faces = new ArrayList<>();
+        for (double[] part : parts) {
+            Vec3 c = at.add(UP.scale((bottom + bounce + (part[0] + part[1]) / 2) * px));
+            Vec3 x = front.scale(part[3] * px), y = UP.scale((part[1] - part[0]) / 2 * px),
+                    z = right.scale(part[2] * px);
+            faces.add(new Face(c.add(x), y, z, 0xFF3A3A3E));
+            faces.add(new Face(c.subtract(x), y, z, 0xFF3A3A3E));
+            faces.add(new Face(c.add(z), x, y, 0xFF47474C));
+            faces.add(new Face(c.subtract(z), x, y, 0xFF303034));
+            faces.add(new Face(c.add(y), x, z, part[1] == 16 ? 0xFF6A6A70 : 0xFF525258));
+            faces.add(new Face(c.subtract(y), x, z, 0xFF222226));
+        }
+        faces.sort((a, b) -> Double.compare(length(b.middle()), length(a.middle()))); // far ones first
+        for (Face face : faces) {
+            plain(matrix, out, face.middle(), face.a(), face.b(), Opt.fade(face.color(), fade));
+        }
+    }
+
+    // the body bursts into its blocky parts, which tumble away and land flat
+    private static void pieces(PoseStack.Pose matrix, VertexConsumer out, Frame f, boolean slim, double seconds,
+            int tint) {
+        double px = f.px();
+        int wide = slim ? 3 : 4;
+        // middle up, middle side, width, skin u, v, overlay u, v, speed forward, up, side
+        double[][] parts = {
+            {18, 0, 8, 16, 16, 16, 32, 14, 70, 8},
+            {18, 4 + wide / 2.0, wide, 40, 16, 40, 32, -8, 62, 34},
+            {18, -4 - wide / 2.0, wide, 32, 48, 48, 48, 6, 66, -36},
+            {6, 2, 4, 0, 16, 0, 32, 30, 48, 20},
+            {6, -2, 4, 16, 48, 0, 48, -26, 52, -18}};
+        for (int i = 0; i < parts.length; i++) {
+            double[] p = parts[i];
+            double gravity = 130, floor = 2;
+            double landing = (p[8] + Math.sqrt(p[8] * p[8] + 2 * gravity * (p[0] - floor))) / gravity;
+            double t = Math.min(seconds, landing);
+            double height = Math.max(floor, p[0] + p[8] * t - gravity * t * t / 2);
+            Vec3 middle = f.at(p[7] * t, height, p[1] + p[9] * t);
+            // a few turns in the air, ending on its side
+            double spin = (Math.PI / 2 + (i % 2 == 0 ? 2 : -2) * Math.PI) * t / landing;
+            Vec3 up = UP.scale(Math.cos(spin)).add(f.right().scale(Math.sin(spin)));
+            Vec3 right = f.right().scale(Math.cos(spin)).subtract(UP.scale(Math.sin(spin)));
+            for (int layer = 0; layer < 2; layer++) {
+                double grow = layer * 0.25;
+                box(matrix, out, middle, f.front().scale((2 + grow) * px), up.scale((6 + grow) * px),
+                        right.scale((p[2] / 2 + grow) * px), (int) p[3 + layer * 2], (int) p[4 + layer * 2],
+                        (int) p[2], 12, 4, tint);
+            }
+        }
+    }
+
+    // a flash, a fire ball and then smoke
+    private static void explosion(PoseStack.Pose matrix, VertexConsumer out, Vec3 at, double px, double seconds,
+            float fade) {
+        if (seconds > 1.4) return;
+        for (int i = 0; i < 44; i++) {
+            double up = 1 - 2 * (i + 0.5) / 44, around = i * 2.39996, flat = Math.sqrt(1 - up * up);
+            double far = (5 + 24 * (1 - Math.pow(1 - Math.min(1, seconds / 0.5), 3)) * (0.6 + i % 4 * 0.15)) * px;
+            Vec3 c = at.add(new Vec3(Math.cos(around) * flat * far, 14 * px + Math.abs(up) * far * 0.8
+                    + seconds * 9 * px, Math.sin(around) * flat * far));
+            boolean fire = seconds < 0.25 + (i % 3) * 0.06;
+            double half = (fire ? 3.2 - seconds * 5 : 2 + seconds * 2.2) * px;
+            if (half <= 0) continue;
+            int color = fire
+                    ? (i % 3 == 0 ? 0xFFFFF3B0 : i % 3 == 1 ? 0xFFFFA726 : 0xFFFF5A1F)
+                    : (i % 2 == 0 ? 0xB0777777 : 0xB0B5B5B5);
+            float left = fire ? 1 : (float) Math.max(0, 1 - seconds / 1.4);
+            int shown = Opt.fade(color, left * fade);
+            plain(matrix, out, c, new Vec3(half, 0, 0), UP.scale(half), shown);
+            plain(matrix, out, c, new Vec3(0, 0, half), UP.scale(half), shown);
+        }
+    }
+
+    private record Face(Vec3 middle, Vec3 a, Vec3 b, int color) {}
+
+    private static double length(Vec3 v) {
+        return v.x * v.x + v.y * v.y + v.z * v.z;
     }
 
     private static double ease(double t) {
