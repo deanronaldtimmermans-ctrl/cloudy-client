@@ -54,6 +54,7 @@ public class CloudyClient implements ClientModInitializer {
         KillFx.register();
         JumpCircle.register();
         InventoryStyle.register();
+        StrongBlur.register();
         HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, original -> (graphics, delta) -> {
             if (Hotbar.custom()) Hotbar.draw(graphics);
             else original.extractRenderState(graphics, delta);

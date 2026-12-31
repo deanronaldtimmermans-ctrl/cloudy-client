@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
@@ -32,8 +31,8 @@ public final class Cosmetics {
         Effects3D.render(context, p);
         boolean cape = Settings.on("Cape"), cloak = Settings.on("Cloak");
         if (!(wings || hat || halo || horns || cape || cloak)) return;
-        boolean flying = p.isFallFlying();
-        if (mc.options.getCameraType().isFirstPerson() || p.isSleeping() || p.isSwimming()) return;
+        boolean swimming = p.isSwimming(), flying = p.isFallFlying() || swimming; // body lies flat
+        if (mc.options.getCameraType().isFirstPerson() || p.isSleeping()) return;
         if (flying && !wings) return;
 
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
@@ -55,11 +54,13 @@ public final class Cosmetics {
         double tilt = flying ? Math.PI / 2 + pitch : 0;
 
         PoseStack pose = context.poseStack();
-        context.submitNodeCollector().submitCustomGeometry(pose, RenderTypes.debugQuads(), (matrix, out) -> {
-            if (flying) {
-                wings(matrix, out, feet, bodyYaw, false, flapTime, wingSize, wingUp, wingStyle, tilt);
-                return;
-            }
+        PoseStack.Pose matrix = null; // the corners are collected first and drawn by Solid
+        VertexConsumer out = null;
+        if (flying) {
+            // a swimming body is drawn about a block lower than a gliding one
+            Vec3 base = swimming ? feet.add(new Vec3(0, -0.7, 0)) : feet;
+            wings(matrix, out, base, bodyYaw, false, flapTime, wingSize, wingUp, wingStyle, tilt);
+        } else {
             if (cloak) Capes.cloak(matrix, out, feet, bodyYaw, sneaking, speed, time);
             else if (cape) Capes.cape(matrix, out, feet, bodyYaw, sneaking, speed, time);
             if (wings) wings(matrix, out, feet, bodyYaw, sneaking, flapTime, wingSize, wingUp, wingStyle, 0);
@@ -68,7 +69,8 @@ public final class Cosmetics {
             if (hat) hat(matrix, out, head, hatStyle);
             if (horns) horns(matrix, out, head, hornStyle);
             if (halo) halo(matrix, out, head, (hat ? 0.95 : 0.66) + Math.sin(time * 2) * 0.02, haloStyle);
-        });
+        }
+        Solid.submit(context);
     }
 
     private static void wings(PoseStack.Pose matrix, VertexConsumer out, Vec3 feet, double yaw,
@@ -155,8 +157,7 @@ public final class Cosmetics {
             double raised = back * Math.sin(tilt) + high * Math.cos(tilt);
             double px = x - Math.cos(yaw) * sideways + Math.sin(yaw) * turned;
             double pz = z - Math.sin(yaw) * sideways - Math.cos(yaw) * turned;
-            out.addVertex(matrix, Mini.x(px), Mini.y(floor + raised), Mini.z(pz))
-                    .setColor(style.apply(color));
+            Solid.add(Mini.x(px), Mini.y(floor + raised), Mini.z(pz), style.apply(color));
         }
 
         void quad(double[] a, double[] b, double[] c, double[] d, double depth, int ca, int cb, int cc, int cd) {
@@ -174,7 +175,7 @@ public final class Cosmetics {
             double f = front * Math.cos(pitch) + up * Math.sin(pitch);
             double px = x - Math.cos(yaw) * right - Math.sin(yaw) * f;
             double pz = z - Math.sin(yaw) * right + Math.cos(yaw) * f;
-            out.addVertex(matrix, Mini.x(px), Mini.y(y + u), Mini.z(pz)).setColor(color);
+            Solid.add(Mini.x(px), Mini.y(y + u), Mini.z(pz), color);
         }
     }
 

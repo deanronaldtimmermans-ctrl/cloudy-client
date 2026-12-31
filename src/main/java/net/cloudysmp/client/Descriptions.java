@@ -117,7 +117,7 @@ public final class Descriptions {
         TEXT.put("Split Lyrics", "Words left and right of you");
         TEXT.put("Jump Circle", "Pink circle when you jump");
         TEXT.put("Glass Inventory", "Dark purple inventory");
-        TEXT.put("Inventory Blur", "Blur behind your inventory");
+        TEXT.put("Inventory Blur", "Strong blur behind menus");
         TEXT.put("Custom Hotbar", "Dark purple hotbar");
         TEXT.put("Armor By Hotbar", "Armor next to the hotbar");
         TEXT.put("Demon Horns", "Horns on your head, press F5");

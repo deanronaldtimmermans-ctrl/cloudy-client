@@ -109,7 +109,7 @@ final class Capes {
             double y = feet.y + top - Math.cos(lean) * length * down;
             double x = feet.x - Math.cos(yaw) * side + Math.sin(yaw) * back;
             double z = feet.z - Math.sin(yaw) * side - Math.cos(yaw) * back;
-            out.addVertex(matrix, Mini.x(x), Mini.y(y), Mini.z(z)).setColor(color);
+            Solid.add(Mini.x(x), Mini.y(y), Mini.z(z), color);
         }
 
         void cell(double a, double b, double high, double low, int color) {
