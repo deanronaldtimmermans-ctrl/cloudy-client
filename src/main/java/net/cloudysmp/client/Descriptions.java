@@ -115,7 +115,8 @@ public final class Descriptions {
         TEXT.put("China Hat", "Hat on your head, press F5");
         TEXT.put("Halo", "Halo on your head, press F5");
         TEXT.put("Split Lyrics", "Words left and right of you");
-        TEXT.put("Jump Circle", "Pink circle when you jump");
+        TEXT.put("Jump Circle", "Circle and shockwave");
+        TEXT.put("Anchor Shake", "Anchors shake the ground");
         TEXT.put("Glass Inventory", "Dark purple inventory");
         TEXT.put("Inventory Blur", "Strong blur behind menus");
         TEXT.put("Custom Hotbar", "Dark purple hotbar");

@@ -28,11 +28,50 @@ final class Hotbar {
             }
             item(g, mc, p.getInventory().getItem(i), x + 2, top + 3);
         }
+        String[] keys = keys(mc);
+        for (int i = 0; i < 9; i++) {
+            g.pose().pushMatrix();
+            g.pose().translate((float) (left + 3 + i * 20), (float) (top + 3));
+            g.pose().scale(0.6F, 0.6F);
+            Theme.text(g, mc.font, keys[i], 0, 0, 0xFFE9DCFF);
+            g.pose().popMatrix();
+        }
         ItemStack off = p.getOffhandItem();
         if (!off.isEmpty()) {
             Theme.box(g, left - 27, top - 1, 23, 23, 0xD81E1730);
             item(g, mc, off, left - 24, top + 3);
         }
+    }
+
+    private static String[] keys = {"1", "2", "Q", "4", "R", "3", "E", "TAB", "M5"};
+    private static long read;
+
+    // the keys you bound to the nine slots, read once a second
+    private static String[] keys(Minecraft mc) {
+        if (System.currentTimeMillis() - read < 1000) return keys;
+        read = System.currentTimeMillis();
+        try {
+            Object[] binds = (Object[]) mc.options.getClass().getField("keyHotbarSlots").get(mc.options);
+            String[] out = new String[9];
+            for (int i = 0; i < 9; i++) {
+                Object text = binds[i].getClass().getMethod("getTranslatedKeyMessage").invoke(binds[i]);
+                out[i] = shorten((String) text.getClass().getMethod("getString").invoke(text));
+            }
+            keys = out;
+        } catch (ReflectiveOperationException | RuntimeException missing) {
+            // keep the list above
+        }
+        return keys;
+    }
+
+    private static String shorten(String name) {
+        String low = name.toLowerCase(java.util.Locale.ROOT);
+        if (low.contains("button") || low.contains("mouse") || low.contains("knop")) {
+            String number = low.replaceAll("[^0-9]", "");
+            if (!number.isEmpty()) return "M" + number;
+        }
+        String up = name.toUpperCase(java.util.Locale.ROOT);
+        return up.length() > 3 ? up.substring(0, 3) : up;
     }
 
     private static void item(GuiGraphicsExtractor g, Minecraft mc, ItemStack stack, int x, int y) {

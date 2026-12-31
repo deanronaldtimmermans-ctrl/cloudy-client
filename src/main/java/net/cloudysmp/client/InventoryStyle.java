@@ -3,14 +3,14 @@ package net.cloudysmp.client;
 import net.cloudysmp.client.mixin.ContainerAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 
 // a dark purple inventory with the world blurred behind it
 final class InventoryStyle {
     static void register() {
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
-            if (!(screen instanceof InventoryScreen inventory)) return;
+            if (!styled(screen) || !(screen instanceof AbstractContainerScreen<?> inventory)) return;
             ScreenEvents.beforeExtract(screen).register((s, g, mouseX, mouseY, delta) -> {
                 if (!Settings.on("Inventory Blur")) return;
                 try {
@@ -29,7 +29,38 @@ final class InventoryStyle {
         });
     }
 
-    private static void draw(GuiGraphicsExtractor g, InventoryScreen screen, int x, int y) {
+    // your inventory, chests (also /shop, /ah and /orders), the crafting table and shulker boxes
+    static boolean styled(Object screen) {
+        if (screen == null) return false;
+        return switch (screen.getClass().getSimpleName()) {
+            case "InventoryScreen", "ContainerScreen", "CraftingScreen", "ShulkerBoxScreen" -> true;
+            default -> false;
+        };
+    }
+
+    // for chests and tables: a panel as big as their slots
+    private static void plain(GuiGraphicsExtractor g, AbstractContainerScreen<?> screen, int x, int y) {
+        int panel = 0xFF1E1730, rim = Theme.light(), bottom = 0;
+        for (Slot slot : screen.getMenu().slots) bottom = Math.max(bottom, slot.y);
+        int height = bottom + 23;
+        Theme.box(g, x - 1, y - 1, 178, height + 2, rim);
+        Theme.box(g, x, y, 176, height, panel);
+        for (Slot slot : screen.getMenu().slots) slot(g, x + slot.x - 1, y + slot.y - 1, 0xFF34264F, 0xFF4A3670);
+        // light strips behind the dark titles, so you can read them
+        Theme.box(g, x + 5, y + 4, 166, 12, 0xFFCBB8F0);
+        Theme.box(g, x + 5, y + height - 96, 166, 12, 0xFFCBB8F0);
+        if (screen.getClass().getSimpleName().equals("CraftingScreen")) {
+            g.fill(x + 92, y + 41, x + 106, y + 44, rim);
+            g.fill(x + 106, y + 38, x + 108, y + 47, rim);
+            g.fill(x + 108, y + 40, x + 110, y + 45, rim);
+        }
+    }
+
+    private static void draw(GuiGraphicsExtractor g, AbstractContainerScreen<?> screen, int x, int y) {
+        if (!screen.getClass().getSimpleName().equals("InventoryScreen")) {
+            plain(g, screen, x, y);
+            return;
+        }
         int panel = 0xFF1E1730, rim = Theme.light();
         // the panel goes around the player model, so you still see yourself
         g.fill(x + 3, y, x + 173, y + 8, panel);

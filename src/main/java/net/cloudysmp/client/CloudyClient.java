@@ -53,6 +53,8 @@ public class CloudyClient implements ClientModInitializer {
         Spotify.start();
         KillFx.register();
         JumpCircle.register();
+        AnchorShake.register();
+        LevelRenderEvents.COLLECT_SUBMITS.register(AnchorShake::render);
         InventoryStyle.register();
         StrongBlur.register();
         HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, original -> (graphics, delta) -> {

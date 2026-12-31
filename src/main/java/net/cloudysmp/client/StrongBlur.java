@@ -1,7 +1,6 @@
 package net.cloudysmp.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 
 /*
  * Turns the game's "Menu Background Blur" all the way up while your inventory or the BlxnK menu is open,
@@ -14,7 +13,7 @@ final class StrongBlur {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             var screen = mc.gui.screen();
             boolean want = Settings.on("Inventory Blur")
-                    && (screen instanceof InventoryScreen || screen instanceof MenuScreen);
+                    && (InventoryStyle.styled(screen) || screen instanceof MenuScreen);
             if (want == (before != null)) return;
             try {
                 Object option = mc.options.getClass().getMethod("menuBackgroundBlurriness").invoke(mc.options);

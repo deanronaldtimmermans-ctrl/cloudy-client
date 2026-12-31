@@ -80,6 +80,7 @@ public final class Opt {
             out.add(OPACITY);
             out.add(percent("size", "Size", 50, 200, 100));
             out.add(percent("thick", "Thickness", 25, 300, 100));
+            out.add(new Setting("flip", "Other way (1 = yes)", 0, 1, 1, 0, ""));
         } else if (name.equals("Block Outline")) {
             out.add(OPACITY);
             out.add(new Setting("thick", "Thickness", 1, 12, 1, 3, ""));

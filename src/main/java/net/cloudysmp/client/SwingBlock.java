@@ -74,6 +74,7 @@ final class SwingBlock {
         double size = Opt.factor("Swing Effect", "size");
         double thick = 0.045 * Opt.factor("Swing Effect", "thick");
         double fade = Opt.factor("Swing Effect", "opacity") * (progress < 0.6 ? 1 : (1 - progress) / 0.4);
+        boolean other = Opt.get("Swing Effect", "flip") == 1;
         int rgb = Opt.color("Swing Effect", 0xFFFF2D2D) & 0xFFFFFF;
         // the side of the screen your sword is on
         double side = String.valueOf(p.getMainArm()).toUpperCase().contains("LEFT") ? -1 : 1;
@@ -86,20 +87,20 @@ final class SwingBlock {
             View view = new View(matrix, out, eye, yaw, pitch, halfHeight * aspect, halfHeight);
             if (style == 2) {
                 for (int claw = -1; claw <= 1; claw++) {
-                    streak(view, rgb, fade, progress, size, thick * 0.55, side, claw * 0.08, false);
+                    streak(view, rgb, fade, progress, size, thick * 0.55, side, claw * 0.08, other);
                 }
             } else {
-                streak(view, rgb, fade, progress, size, thick, side, 0, false);
-                if (style == 1) streak(view, rgb, fade, progress, size, thick, side, 0, true);
-                if (style == 3) streak(view, rgb, fade, progress, size, thick * 0.6, side, 0.13, false);
+                streak(view, rgb, fade, progress, size, thick, side, 0, other);
+                if (style == 1) streak(view, rgb, fade, progress, size, thick, side, 0, !other);
+                if (style == 3) streak(view, rgb, fade, progress, size, thick * 0.6, side, 0.13, other);
             }
         });
     }
 
-    // starts high above the sword and curves down past it; "mirrored" bends the other way, for the cross
+    // starts high above the sword and cuts down toward the middle; "mirrored" goes the other way
     private static double[] path(double t, double size, double side, double shift, boolean mirrored) {
-        double x = mirrored ? 0.80 - 0.36 * t - 0.08 * Math.sin(Math.PI * t)
-                : 0.44 + 0.34 * Math.sin(Math.PI * t * 0.75) * size;
+        double x = 0.78 - 0.50 * t * size + 0.08 * Math.sin(Math.PI * t);
+        if (mirrored) x = 1.06 - x;
         double y = -0.15 + (0.62 - 1.2 * t) * size;
         return new double[] {side * (x + shift), y};
     }

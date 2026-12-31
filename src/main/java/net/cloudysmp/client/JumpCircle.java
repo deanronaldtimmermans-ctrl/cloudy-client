@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.Vec3;
 
-// a pink circle on the ground where you jump
+// a pink circle and a shockwave on the ground where you jump
 final class JumpCircle {
     private static final long SHOW = 900;
 
@@ -49,6 +49,24 @@ final class JumpCircle {
                 double radius = (0.25 + grown * 0.9) * size;
                 float fade = (float) Math.max(0, 1 - t) * opacity;
                 Vec3 at = jump.at().subtract(camera);
+                // the shockwave: a fast wide ring with a low wall of light
+                double wave = t * 1.8 * speed;
+                if (wave < 1) {
+                    double wide = (0.3 + (1 - Math.pow(1 - wave, 2)) * 3.2) * size;
+                    double high = 0.55 * (1 - wave) * size;
+                    int strong = Opt.fade(0xFF000000 | picked, (float) (1 - wave) * opacity);
+                    int none = strong & 0xFFFFFF;
+                    for (int i = 0; i < 48; i++) {
+                        double a = Math.PI * 2 * i / 48, b = Math.PI * 2 * (i + 1) / 48;
+                        double[][] wall = {{a, wide, 0.04, 1}, {a, wide, high, 0}, {b, wide, high, 0}, {b, wide, 0.04, 1},
+                            {a, wide - 0.3, 0.05, 0}, {a, wide, 0.05, 1}, {b, wide, 0.05, 1}, {b, wide - 0.3, 0.05, 0}};
+                        for (double[] c : wall) {
+                            double r = Math.max(0, c[1]);
+                            out.addVertex(matrix, (float) (at.x + Math.cos(c[0]) * r), (float) (at.y + c[2]),
+                                    (float) (at.z + Math.sin(c[0]) * r)).setColor(c[3] > 0 ? strong : none);
+                        }
+                    }
+                }
                 // a bright rim with a soft glow inside and outside
                 double[][] bands = {{radius - 0.22, radius - 0.05, 0, 0.55}, {radius - 0.05, radius, 1, 1},
                     {radius, radius + 0.1, 0.55, 0}};
