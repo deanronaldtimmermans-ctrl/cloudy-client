@@ -152,17 +152,24 @@ final class HeadRip {
             }
         });
 
-        if (age > 0.83F && age < GATHER) {
-            Blocks3D anvil = new Blocks3D(px);
-            anvil(anvil, at, sideways, px, fall, drop, age);
-            anvil.submit(context, fade * (float) Math.min(1, (GATHER - age) * 8));
+        if (age > 0.83F && age < GATHER) { // the anvil
+            float solid = fade * (float) Math.min(1, (GATHER - age) * 8);
+            // a big anvil; while it falls, faded copies trail above it (motion blur)
+            for (int ghost = fall < 1 ? 4 : 0; ghost >= 0; ghost--) {
+                double earlier = fall - ghost * 0.055;
+                if (earlier < 0) continue;
+                Blocks3D anvil = new Blocks3D(px * 1.5);
+                anvil(anvil, at, sideways, px * 1.5, earlier, drop, age);
+                anvil.submit(context, ghost == 0 ? solid : solid * 0.3F / ghost);
+            }
         }
         if (age > GATHER) {
             Blocks3D track = new Blocks3D(px);
-            rails(track, at, sideways, depth, px);
+            rails(track, at, sideways, depth, px * 1.25);
             track.submit(context, fade * (float) Math.min(1, (age - GATHER) * 8));
         }
-        if (age > 1.55F) train(context, at, sideways, depth, px, age, fade);
+        if (age > 1.55F) train(context, at, sideways, depth, px * 1.25, age, fade);
+        if (age >= HIT && age < GATHER) rubble(context, at, px, (age - HIT) * RIP / 1000, fade);
 
         int cheese = Opt.colorIndex("Kill Head Rip") == 0 ? 0xFFE0182D : Opt.color("Kill Head Rip", 0xFFE0182D);
         int yellow = Opt.fade(0xFF000000 | cheese, fade);
@@ -173,7 +180,10 @@ final class HeadRip {
             if (screaming) scream(matrix, out, you, headFront, age, fade);
             if (age > 0.45F && age < HIT) cheese(matrix, out, them, head, age, yellow);
             if (age > TRAIN) chunks(matrix, out, at, sideways, depth, px, (age - TRAIN) * RIP / 1000, fade);
-            if (age >= HIT && age < GATHER) explosion(matrix, out, at, px, (age - HIT) * RIP / 1000, fade);
+            if (age >= HIT && age < GATHER) {
+                impact(matrix, out, at, px, (age - HIT) * RIP / 1000, fade);
+                explosion(matrix, out, at, px, (age - HIT) * RIP / 1000, fade);
+            }
         });
     }
 
@@ -329,7 +339,7 @@ final class HeadRip {
     // a real anvil with the real anvil textures, dropping on the body
     private static void anvil(Blocks3D blocks, Vec3 at, Vec3 front, double px, double fall, double drop,
             float age) {
-        double bottom = fall < 1 ? 80 - 56 * fall * fall : 24 * (1 - drop);
+        double bottom = fall < 1 ? 60 - 44 * fall * fall : 16 * (1 - drop); // in anvil pixels, the body is 16 high
         double bounce = age > HIT + 0.035F && age < HIT + 0.09F
                 ? Math.sin((age - HIT - 0.035) / 0.055 * Math.PI) * 2.5 : 0;
         Vec3 right = new Vec3(-front.z, 0, front.x);
@@ -445,74 +455,92 @@ final class HeadRip {
         }
     }
 
-    // a steam locomotive with a round boiler, turning wheels and a wooden wagon
+    // a steam locomotive with two wagons, a head light, sparks and motion blur
     private static void train(LevelRenderContext context, Vec3 at, Vec3 along, Vec3 depth, double px, float age,
             float fade) {
         double nose = -150 + (age - 1.55) * 800; // where the front of the train is, in pixels
         if (nose > 260) return;
         float shown = fade * (float) Math.max(0, Math.min(1, (230 - nose) / 60));
-        Blocks3D blocks = new Blocks3D(px);
-        Vec3 zero = at.add(along.scale(nose * px));
-        // behind the front, height, side, half length, half height, half width
-        part(blocks, zero, along, depth, px, 30, 8, 0, 29, 1.5, 9, "black_concrete"); // frame
-        part(blocks, zero, along, depth, px, 1.5, 9, 0, 1.5, 3, 11, "red_concrete"); // buffer beam
-        for (int bar = -2; bar <= 2; bar++) { // cow catcher
-            part(blocks, zero, along, depth, px, -1.5, 4, bar * 4.5, 2, 3, 0.8, "iron_block");
-        }
-        for (int turn = 0; turn < 4; turn++) { // round boiler out of four turned boxes
-            double angle = Math.PI / 8 * turn * 2;
-            Vec3 y = UP.scale(Math.cos(angle)).add(depth.scale(Math.sin(angle)));
-            Vec3 z = depth.scale(Math.cos(angle)).subtract(UP.scale(Math.sin(angle)));
-            Vec3 middle = zero.add(along.scale(-19 * px)).add(UP.scale(18.5 * px));
-            blocks.box(middle, along.scale((15 - turn * 0.02) * px), y.scale(9 * px), z.scale(3.8 * px),
-                    "polished_blackstone");
-            for (double band : new double[] {5, 19, 32}) {
-                blocks.box(zero.add(along.scale(-band * px)).add(UP.scale(18.5 * px)), along.scale((1 - turn * 0.02) * px),
-                        y.scale(9.5 * px), z.scale(4 * px), "gold_block");
+        for (int ghost = 3; ghost >= 0; ghost--) { // faded copies behind it: motion blur
+            double n = nose - ghost * 9;
+            Blocks3D blocks = new Blocks3D(px);
+            Vec3 zero = at.add(along.scale(n * px));
+            // behind the front, height, side, half length, half height, half width
+            part(blocks, zero, along, depth, px, 30, 8, 0, 29, 1.5, 9, "black_concrete"); // frame
+            part(blocks, zero, along, depth, px, 1.5, 9, 0, 1.5, 3, 11, "red_concrete"); // buffer beam
+            for (int bar = -2; bar <= 2; bar++) { // cow catcher
+                part(blocks, zero, along, depth, px, -1.5, 4, bar * 4.5, 2, 3, 0.8, "iron_block");
             }
-        }
-        part(blocks, zero, along, depth, px, 3, 18.5, 0, 0.8, 4, 4, "iron_block"); // front door
-        part(blocks, zero, along, depth, px, 6, 29, 0, 2, 2.5, 2, "yellow_concrete"); // lamp
-        part(blocks, zero, along, depth, px, 14, 31, 0, 3, 5, 3, "black_concrete"); // chimney
-        part(blocks, zero, along, depth, px, 14, 37, 0, 4.5, 1.5, 4.5, "black_concrete");
-        part(blocks, zero, along, depth, px, 25, 29, 0, 3, 2.5, 3, "gold_block"); // steam dome
-        part(blocks, zero, along, depth, px, 43, 15, 0, 9, 7, 11, "red_concrete"); // cab
-        for (int side = -1; side <= 1; side += 2) {
-            for (double post : new double[] {35, 51}) {
-                part(blocks, zero, along, depth, px, post, 27, side * 10, 1, 5, 1, "red_concrete");
-            }
-            part(blocks, zero, along, depth, px, 43, 27, side * 10, 7, 5, 0.3, "light_blue_concrete");
-        }
-        part(blocks, zero, along, depth, px, 43, 33.5, 0, 11, 1.5, 13, "black_concrete"); // roof
-        part(blocks, zero, along, depth, px, 57, 8, 0, 3, 1, 2, "iron_block"); // coupling
-        part(blocks, zero, along, depth, px, 84, 8, 0, 25, 1.5, 9, "black_concrete"); // wagon
-        part(blocks, zero, along, depth, px, 84, 11, 0, 25, 1.5, 11, "spruce_planks");
-        for (int side = -1; side <= 1; side += 2) {
-            part(blocks, zero, along, depth, px, 84, 18, side * 10, 25, 6, 1, "oak_planks");
-            part(blocks, zero, along, depth, px, 84 + side * 24, 18, 0, 1, 6, 9, "oak_planks");
-        }
-        part(blocks, zero, along, depth, px, 84, 16, 0, 23, 5, 9, "coal_block");
-        double roll = nose / 5.5;
-        for (double wheel : new double[] {10, 24, 42, 68, 100}) {
-            for (int side = -1; side <= 1; side += 2) {
-                Vec3 middle = zero.add(along.scale(-wheel * px)).add(UP.scale(5.5 * px))
-                        .add(depth.scale(side * 10.5 * px));
-                for (int turn = 0; turn < 3; turn++) { // three turned squares make a round wheel
-                    double angle = roll + Math.PI / 6 * turn;
-                    Vec3 x = along.scale(Math.cos(angle)).add(UP.scale(Math.sin(angle)));
-                    Vec3 y = UP.scale(Math.cos(angle)).subtract(along.scale(Math.sin(angle)));
-                    blocks.box(middle, x.scale(3.9 * px), y.scale(3.9 * px), depth.scale((1 - turn * 0.05) * px),
-                            "polished_blackstone");
+            for (int turn = 0; turn < 4; turn++) { // round boiler out of four turned boxes
+                double angle = Math.PI / 8 * turn * 2;
+                Vec3 y = UP.scale(Math.cos(angle)).add(depth.scale(Math.sin(angle)));
+                Vec3 z = depth.scale(Math.cos(angle)).subtract(UP.scale(Math.sin(angle)));
+                Vec3 middle = zero.add(along.scale(-19 * px)).add(UP.scale(18.5 * px));
+                blocks.box(middle, along.scale((15 - turn * 0.02) * px), y.scale(9 * px), z.scale(3.8 * px),
+                        "polished_blackstone");
+                for (double band : new double[] {5, 19, 32}) {
+                    blocks.box(zero.add(along.scale(-band * px)).add(UP.scale(18.5 * px)), along.scale((1 - turn * 0.02) * px),
+                            y.scale(9.5 * px), z.scale(4 * px), "gold_block");
                 }
-                blocks.box(middle.add(depth.scale(side * 1.1 * px)), along.scale(1.2 * px), UP.scale(1.2 * px),
-                        depth.scale(0.4 * px), "iron_block");
             }
+            part(blocks, zero, along, depth, px, 3, 18.5, 0, 0.8, 4, 4, "iron_block"); // front door
+            part(blocks, zero, along, depth, px, 6, 29, 0, 2, 2.5, 2, "yellow_concrete"); // lamp
+            part(blocks, zero, along, depth, px, 14, 31, 0, 3, 5, 3, "black_concrete"); // chimney
+            part(blocks, zero, along, depth, px, 14, 37, 0, 4.5, 1.5, 4.5, "black_concrete");
+            part(blocks, zero, along, depth, px, 25, 29, 0, 3, 2.5, 3, "gold_block"); // steam dome
+            part(blocks, zero, along, depth, px, 43, 15, 0, 9, 7, 11, "red_concrete"); // cab
+            for (int side = -1; side <= 1; side += 2) {
+                for (double post : new double[] {35, 51}) {
+                    part(blocks, zero, along, depth, px, post, 27, side * 10, 1, 5, 1, "red_concrete");
+                }
+                part(blocks, zero, along, depth, px, 43, 27, side * 10, 7, 5, 0.3, "light_blue_concrete");
+            }
+            part(blocks, zero, along, depth, px, 43, 33.5, 0, 11, 1.5, 13, "black_concrete"); // roof
+            part(blocks, zero, along, depth, px, 57, 8, 0, 3, 1, 2, "iron_block"); // coupling
+            part(blocks, zero, along, depth, px, 84, 8, 0, 25, 1.5, 9, "black_concrete"); // wagon
+            part(blocks, zero, along, depth, px, 84, 11, 0, 25, 1.5, 11, "spruce_planks");
+            for (int side = -1; side <= 1; side += 2) {
+                part(blocks, zero, along, depth, px, 84, 18, side * 10, 25, 6, 1, "oak_planks");
+                part(blocks, zero, along, depth, px, 84 + side * 24, 18, 0, 1, 6, 9, "oak_planks");
+            }
+            part(blocks, zero, along, depth, px, 84, 16, 0, 23, 5, 9, "coal_block");
+            double roll = n / 5.5;
+            for (double wheel : new double[] {10, 24, 42, 68, 100}) {
+                for (int side = -1; side <= 1; side += 2) {
+                    Vec3 middle = zero.add(along.scale(-wheel * px)).add(UP.scale(5.5 * px))
+                            .add(depth.scale(side * 10.5 * px));
+                    for (int turn = 0; turn < 3; turn++) { // three turned squares make a round wheel
+                        double angle = roll + Math.PI / 6 * turn;
+                        Vec3 x = along.scale(Math.cos(angle)).add(UP.scale(Math.sin(angle)));
+                        Vec3 y = UP.scale(Math.cos(angle)).subtract(along.scale(Math.sin(angle)));
+                        blocks.box(middle, x.scale(3.9 * px), y.scale(3.9 * px), depth.scale((1 - turn * 0.05) * px),
+                                "polished_blackstone");
+                    }
+                    blocks.box(middle.add(depth.scale(side * 1.1 * px)), along.scale(1.2 * px), UP.scale(1.2 * px),
+                            depth.scale(0.4 * px), "iron_block");
+                }
+            }
+            for (int side = -1; side <= 1; side += 2) { // the rod that drives the wheels
+                double x = 17 - Math.cos(roll) * 2, y = 5.5 + Math.sin(roll) * 2;
+                part(blocks, zero, along, depth, px, x + 8, y, side * 12.3, 17, 0.7, 0.4, "iron_block");
+            }
+            // a second wagon with windows
+            part(blocks, zero, along, depth, px, 140, 8, 0, 27, 1.5, 9, "black_concrete");
+            part(blocks, zero, along, depth, px, 112, 8, 0, 4, 0.8, 1.5, "iron_block");
+            part(blocks, zero, along, depth, px, 140, 14, 0, 26, 5, 10.5, "dark_oak_planks");
+            part(blocks, zero, along, depth, px, 140, 22, 0, 25, 3, 10, "light_blue_concrete");
+            part(blocks, zero, along, depth, px, 140, 27, 0, 28, 2, 12, "red_concrete");
+            for (int post = -2; post <= 2; post++) {
+                part(blocks, zero, along, depth, px, 140 + post * 12.5, 22, 0, 1.2, 3.1, 10.6, "dark_oak_planks");
+            }
+            for (double wheel : new double[] {122, 134, 150, 162}) {
+                for (int side = -1; side <= 1; side += 2) {
+                    part(blocks, zero, along, depth, px, wheel, 5.5, side * 10.5, 3.5, 3.5, 1, "polished_blackstone");
+                }
+            }
+            blocks.submit(context, ghost == 0 ? shown : shown * 0.28F / ghost);
         }
-        for (int side = -1; side <= 1; side += 2) { // the rod that drives the wheels
-            double x = 17 - Math.cos(roll) * 2, y = 5.5 + Math.sin(roll) * 2;
-            part(blocks, zero, along, depth, px, x + 8, y, side * 12.3, 17, 0.7, 0.4, "iron_block");
-        }
-        blocks.submit(context, shown);
+        Vec3 zero = at.add(along.scale(nose * px));
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(),
                 (matrix, out) -> {
             for (int puff = 0; puff < 14; puff++) { // chimney smoke
@@ -525,6 +553,34 @@ final class HeadRip {
                 plain(matrix, out, c, along.scale(half), UP.scale(half), color);
                 plain(matrix, out, c, depth.scale(half), UP.scale(half), color);
                 plain(matrix, out, c, along.scale(half), depth.scale(half), color);
+            }
+            // the head light
+            Vec3 lamp = zero.add(along.scale(-3 * px)).add(UP.scale(29 * px));
+            for (int layer = 1; layer <= 3; layer++) {
+                Vec3 far = lamp.add(along.scale(layer * 24 * px)).subtract(UP.scale(layer * 5 * px));
+                int glow = Opt.fade(0xFFFFE9A0, shown * 0.16F);
+                for (Vec3 spread : new Vec3[] {UP.scale(layer * 5 * px), depth.scale(layer * 6 * px)}) {
+                    for (Vec3 corner : new Vec3[] {lamp, far.add(spread), far.subtract(spread), lamp}) {
+                        out.addVertex(matrix, (float) corner.x, (float) corner.y, (float) corner.z).setColor(glow);
+                    }
+                }
+            }
+            // sparks off the rails and lines of speed
+            for (int i = 0; i < 40; i++) {
+                double life = (age * 22 + i * 0.137) % 1;
+                double wheel = new double[] {10, 24, 42, 68, 100}[i % 5];
+                Vec3 c = zero.add(along.scale(-(wheel + 4 + life * 16) * px))
+                        .add(UP.scale((1.5 + life * 7 * (i % 3 + 1) / 2.0) * px))
+                        .add(depth.scale((i % 2 == 0 ? 1 : -1) * (11 + life * 4) * px));
+                plain(matrix, out, c, along.scale(1.6 * px), UP.scale(0.35 * px),
+                        Opt.fade(i % 3 == 0 ? 0xFFFFFFFF : 0xFFFFB428, shown * (float) (1 - life)));
+            }
+            for (int i = 0; i < 14; i++) {
+                double life = (age * 9 + i * 0.21) % 1;
+                Vec3 c = zero.add(along.scale(-(40 + i * 11 + life * 60) * px))
+                        .add(UP.scale((6 + i * 7 % 30) * px)).add(depth.scale((i % 2 == 0 ? 13 : -13) * px));
+                plain(matrix, out, c, along.scale(16 * px), UP.scale(0.25 * px),
+                        Opt.fade(0xFFFFFFFF, shown * (float) (0.55 * (1 - life))));
             }
         });
     }
@@ -573,6 +629,53 @@ final class HeadRip {
             plain(matrix, out, c, new Vec3(half, 0, 0), UP.scale(half), shown);
             plain(matrix, out, c, new Vec3(0, 0, half), UP.scale(half), shown);
         }
+    }
+
+    // a shock ring and cracks in the ground where the anvil lands
+    private static void impact(PoseStack.Pose matrix, VertexConsumer out, Vec3 at, double px, double seconds,
+            float fade) {
+        float left = (float) Math.max(0, 1 - seconds / 1.6) * fade;
+        for (int i = 0; i < 11; i++) {
+            double angle = i * 0.58 + 0.2;
+            Vec3 last = at.add(UP.scale(0.03));
+            for (int part = 1; part <= 4; part++) {
+                double bend = angle + (part % 2 == 0 ? 0.22 : -0.18);
+                double far = part * (5 + i % 3 * 1.5) * px;
+                Vec3 next = at.add(new Vec3(Math.cos(bend) * far, 0.03, Math.sin(bend) * far));
+                Vec3 half = next.subtract(last).scale(0.5);
+                double thick = (1.1 - part * 0.2) * px;
+                Vec3 across = new Vec3(-Math.sin(bend) * thick, 0, Math.cos(bend) * thick);
+                plain(matrix, out, last.add(half), half, across, Opt.fade(0xFF101010, left));
+                last = next;
+            }
+        }
+        double ring = seconds / 0.45;
+        if (ring >= 1) return;
+        double radius = (8 + ring * 70) * px;
+        for (int i = 0; i < 48; i++) {
+            double angle = Math.PI * 2 * i / 48;
+            Vec3 c = at.add(new Vec3(Math.cos(angle) * radius, 0.06, Math.sin(angle) * radius));
+            Vec3 out1 = new Vec3(Math.cos(angle) * 3 * px, 0, Math.sin(angle) * 3 * px);
+            Vec3 round = new Vec3(-Math.sin(angle) * radius * 0.066, 0, Math.cos(angle) * radius * 0.066);
+            plain(matrix, out, c, out1, round, Opt.fade(0xFFFFFFFF, (float) (1 - ring) * fade));
+        }
+    }
+
+    // lumps of stone thrown up by the anvil
+    private static void rubble(LevelRenderContext context, Vec3 at, double px, double seconds, float fade) {
+        Blocks3D blocks = new Blocks3D(px);
+        for (int i = 0; i < 18; i++) {
+            double around = i * 2.39996, speed = 18 + i % 5 * 6, rise = 40 + i * 29 % 45, gravity = 130;
+            double q = Math.min(seconds, 2 * rise / gravity);
+            double far = (10 + speed * q) * px;
+            Vec3 c = at.add(new Vec3(Math.cos(around) * far, (1.5 + rise * q - gravity * q * q / 2) * px,
+                    Math.sin(around) * far));
+            double turn = q * (6 + i % 4), half = (1.2 + i % 3 * 0.7) * px;
+            Vec3 x = new Vec3(Math.cos(turn) * half, Math.sin(turn) * half, 0);
+            Vec3 y = new Vec3(-Math.sin(turn) * half, Math.cos(turn) * half, 0);
+            blocks.box(c, x, y, new Vec3(0, 0, half), i % 2 == 0 ? "cobblestone" : "stone");
+        }
+        blocks.submit(context, fade * (float) Math.max(0, Math.min(1, (2 - seconds) * 2)));
     }
 
     private record Face(Vec3 middle, Vec3 a, Vec3 b, int color) {}

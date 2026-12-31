@@ -13,12 +13,12 @@ import net.minecraft.world.phys.Vec3;
 
 // the streak when you swing, and your own block outline
 final class SwingBlock {
-    static final String[] STYLES = {"Slash", "Cross", "Claw", "Circle"};
+    static final String[] STYLES = {"Slash", "Cross", "Claw", "Double"};
     private static final long LENGTH = 260;
 
     private static long started;
     private static boolean wasDown;
-    private static boolean flip;
+    private static double fov = 70; // your field of view, so the streak stays on the same spot of the screen
 
     static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -27,16 +27,26 @@ final class SwingBlock {
             // every click, and again now and then while mining
             if (down && (!wasDown || now - started > 320)) {
                 started = now;
-                flip = !flip;
+                fov = fieldOfView(mc);
             }
             wasDown = down;
         });
     }
 
-    // where the streak floats: just in front of your eyes
-    private record View(PoseStack.Pose matrix, VertexConsumer out, Vec3 eye, double yaw, double pitch) {
-        void point(double right, double up, int color) {
-            double front = 0.6;
+    private static double fieldOfView(Minecraft mc) {
+        try {
+            Object option = mc.options.getClass().getMethod("fov").invoke(mc.options);
+            return ((Number) option.getClass().getMethod("get").invoke(option)).doubleValue();
+        } catch (ReflectiveOperationException missing) {
+            return 70;
+        }
+    }
+
+    // a flat sheet just in front of your eyes; x and y go from -1 to 1 across your screen
+    private record View(PoseStack.Pose matrix, VertexConsumer out, Vec3 eye, double yaw, double pitch,
+            double halfWidth, double halfHeight) {
+        void point(double x0, double y0, int color) {
+            double front = 0.6, right = x0 * halfWidth, up = y0 * halfHeight;
             double x = eye.x - Math.sin(yaw) * Math.cos(pitch) * front - Math.cos(yaw) * right
                     - Math.sin(yaw) * Math.sin(pitch) * up;
             double y = eye.y - Math.sin(pitch) * front + Math.cos(pitch) * up;
@@ -52,6 +62,7 @@ final class SwingBlock {
         if (age > LENGTH) return;
         Minecraft mc = Minecraft.getInstance();
         var p = mc.player;
+        if (!mc.options.getCameraType().isFirstPerson()) return;
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         Vec3 at = p.getPosition(partial).subtract(context.levelState().cameraRenderState.pos);
         Vec3 eye = new Vec3(at.x, at.y + (p.getEyeY() - p.getY()), at.z);
@@ -61,51 +72,54 @@ final class SwingBlock {
         double progress = age / (double) LENGTH;
         int style = Opt.get("Swing Effect", "style");
         double size = Opt.factor("Swing Effect", "size");
-        double thick = 0.022 * Opt.factor("Swing Effect", "thick");
+        double thick = 0.045 * Opt.factor("Swing Effect", "thick");
         double fade = Opt.factor("Swing Effect", "opacity") * (progress < 0.6 ? 1 : (1 - progress) / 0.4);
         int rgb = Opt.color("Swing Effect", 0xFFFF2D2D) & 0xFFFFFF;
-        double side = flip ? 1 : -1;
+        // the side of the screen your sword is on
+        double side = String.valueOf(p.getMainArm()).toUpperCase().contains("LEFT") ? -1 : 1;
+        double halfHeight = 0.6 * Math.tan(Math.toRadians(fov) / 2);
+        double aspect = mc.getWindow().getGuiScaledWidth()
+                / (double) Math.max(1, mc.getWindow().getGuiScaledHeight());
 
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(),
                 (matrix, out) -> {
-            View view = new View(matrix, out, eye, yaw, pitch);
-            if (style == 3) {
-                streak(view, rgb, fade, progress, size, thick, side, 0, true);
-            } else if (style == 2) {
+            View view = new View(matrix, out, eye, yaw, pitch, halfHeight * aspect, halfHeight);
+            if (style == 2) {
                 for (int claw = -1; claw <= 1; claw++) {
-                    streak(view, rgb, fade, progress, size, thick * 0.6, side, claw * 0.07, false);
+                    streak(view, rgb, fade, progress, size, thick * 0.55, side, claw * 0.08, false);
                 }
             } else {
                 streak(view, rgb, fade, progress, size, thick, side, 0, false);
-                if (style == 1) streak(view, rgb, fade, progress, size, thick, -side, 0, false);
+                if (style == 1) streak(view, rgb, fade, progress, size, thick, side, 0, true);
+                if (style == 3) streak(view, rgb, fade, progress, size, thick * 0.6, side, 0.13, false);
             }
         });
     }
 
-    private static double[] path(double t, double size, double side, double shift, boolean circle) {
-        if (circle) {
-            double angle = Math.PI * 0.5 + side * t * Math.PI * 2;
-            return new double[] {Math.cos(angle) * 0.17 * size, Math.sin(angle) * 0.17 * size};
-        }
-        double right = side * (0.34 - 0.68 * t) * size;
-        double up = (0.17 - 0.34 * t + 0.11 * Math.sin(Math.PI * t)) * size + shift;
-        return new double[] {right, up};
+    // starts high above the sword and curves down past it; "mirrored" bends the other way, for the cross
+    private static double[] path(double t, double size, double side, double shift, boolean mirrored) {
+        double x = mirrored ? 0.80 - 0.36 * t - 0.08 * Math.sin(Math.PI * t)
+                : 0.44 + 0.34 * Math.sin(Math.PI * t * 0.75) * size;
+        double y = -0.15 + (0.62 - 1.2 * t) * size;
+        return new double[] {side * (x + shift), y};
     }
 
     // a tapered ribbon that chases its own tip
     private static void streak(View view, int rgb, double fade, double progress, double size, double thick,
-            double side, double shift, boolean circle) {
+            double side, double shift, boolean mirrored) {
         double head = Math.min(1.0, progress * 1.7);
         double tail = Math.max(0.0, progress * 1.7 - 0.7);
+        double wide = view.halfWidth() / view.halfHeight(); // so the ribbon is as thick sideways as up and down
         int parts = 24;
         for (int i = 0; i < parts; i++) {
             double k = i / (double) parts, m = (i + 1) / (double) parts;
-            double[] a = path(tail + (head - tail) * k, size, side, shift, circle);
-            double[] b = path(tail + (head - tail) * m, size, side, shift, circle);
+            double[] a = path(tail + (head - tail) * k, size, side, shift, mirrored);
+            double[] b = path(tail + (head - tail) * m, size, side, shift, mirrored);
             double wa = thick * Math.sin(Math.PI * Math.min(0.95, k)) * size;
             double wb = thick * Math.sin(Math.PI * Math.min(0.95, m)) * size;
-            double length = Math.max(1.0E-5, Math.hypot(b[0] - a[0], b[1] - a[1]));
-            double nx = -(b[1] - a[1]) / length, ny = (b[0] - a[0]) / length;
+            double dx = (b[0] - a[0]) * wide, dy = b[1] - a[1];
+            double length = Math.max(1.0E-5, Math.hypot(dx, dy));
+            double nx = -dy / length / wide, ny = dx / length;
             int color = (int) (235 * fade * (0.35 + 0.65 * m)) << 24 | rgb;
             view.point(a[0] + nx * wa, a[1] + ny * wa, color);
             view.point(b[0] + nx * wb, b[1] + ny * wb, color);
