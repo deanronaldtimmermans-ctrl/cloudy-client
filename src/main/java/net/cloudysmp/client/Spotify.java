@@ -42,7 +42,7 @@ public final class Spotify {
     private static volatile long offset;
     private static volatile int[] cover;
     private static volatile long length;
-    private static final int ART = 24;
+    private static final int ART = 36;
 
     public static void start() {
         Thread thread = new Thread(Spotify::loop, "BlxnK Spotify");
@@ -59,7 +59,7 @@ public final class Spotify {
     }
 
     private static boolean wanted() {
-        return Settings.on("Spotify Now Playing") || Settings.on("Spotify Lyrics") || Settings.on("Sky Lyrics");
+        return Settings.on("Spotify Now Playing") || Settings.on("Spotify Lyrics") || Settings.on("Sky Lyrics") || Settings.on("Split Lyrics");
     }
 
     private static void loop() {
@@ -178,35 +178,73 @@ public final class Spotify {
         }
     }
 
+    static final int CARD_W = 180, CARD_H = 50;
+
     public static void card(GuiGraphicsExtractor g, Font font, int x, int y, int w, float background,
             int accent) {
-        if (background > 0) Theme.box(g, x, y, w, 36, Opt.fade(0xF0141318, background));
+        if (background > 0) {
+            Theme.box(g, x, y, w, CARD_H, Opt.fade(0xE83A2358, background));
+            Theme.box(g, x + 1, y + CARD_H / 2, w - 2, CARD_H / 2 - 1, Opt.fade(0x60140A26, background));
+        }
         int[] art = cover;
+        int ax = x + 7, ay = y + 7;
         if (art != null) {
             for (int py = 0; py < ART; py++) {
                 int start = 0;
                 for (int px = 1; px <= ART; px++) {
                     if (px < ART && art[py * ART + px] == art[py * ART + start]) continue;
-                    Theme.fill(g, x + 6 + start, y + 6 + py, x + 6 + px, y + 7 + py, art[py * ART + start]);
+                    Theme.fill(g, ax + start, ay + py, ax + px, ay + py + 1, art[py * ART + start]);
                     start = px;
                 }
             }
         } else {
-            Theme.box(g, x + 6, y + 6, ART, ART, 0xFF26262C);
-            Theme.text(g, font, "\u266a", x + 15, y + 14, accent);
+            Theme.box(g, ax, ay, ART, ART, 0xFF2A1C42);
+            Theme.text(g, font, "\u266a", ax + 15, ay + 14, accent);
         }
-        int tx = x + 36, room = w - 42;
+        int tx = x + 50, room = w - 57;
         String name = song.isEmpty() ? status : song;
-        Theme.text(g, font, font.plainSubstrByWidth("\u00a7l" + name, room), tx, y + 5, 0xFFFFFFFF);
-        Theme.text(g, font, font.plainSubstrByWidth(song.isEmpty() ? "" : artist, room), tx, y + 15, 0xFF9A9AA2);
+        Theme.text(g, font, font.plainSubstrByWidth("\u00a7l" + name, room - 18), tx, y + 6, 0xFFFFFFFF);
+        Theme.text(g, font, font.plainSubstrByWidth(song.isEmpty() ? "" : artist, room - 18), tx, y + 16,
+                0xFFB6A6D0);
+        // bouncing bars in the corner
+        double time = System.currentTimeMillis() / 180.0;
+        for (int i = 0; i < 4; i++) {
+            int high = playing ? 3 + (int) Math.abs(Math.sin(time + i * 1.7) * 8) : 3;
+            Theme.fill(g, x + w - 20 + i * 4, y + 17 - high, x + w - 18 + i * 4, y + 17, accent);
+        }
         if (song.isEmpty()) return;
         long total = length;
         long at = total > 0 ? Math.min(position(), total) : position();
-        String time = clock(at) + (total > 0 ? " / " + clock(total) : "");
-        int bar = room - font.width(time) - 5;
-        Theme.fill(g, tx, y + 28, tx + bar, y + 30, 0xFF33333A);
-        if (total > 0) Theme.fill(g, tx, y + 28, tx + (int) (bar * at / total), y + 30, playing ? accent : 0xFF77777F);
-        Theme.text(g, font, time, tx + bar + 5, y + 25, 0xFFC8C8D0);
+        String time2 = clock(at);
+        int bar = room - font.width(time2) - 6;
+        Theme.fill(g, tx, y + 28, tx + bar, y + 30, 0xFF5B4680);
+        if (total > 0) {
+            int done = (int) (bar * at / total);
+            Theme.fill(g, tx, y + 28, tx + done, y + 30, accent);
+            Theme.box(g, tx + done - 2, y + 27, 4, 4, 0xFFFFFFFF);
+        }
+        Theme.text(g, font, time2, tx + bar + 6, y + 25, 0xFFD9CFF0);
+        controls(g, tx + bar / 2, y + 35, accent);
+    }
+
+    // previous, pause or play, next: they show what is happening, you can't click the HUD
+    private static void controls(GuiGraphicsExtractor g, int middle, int y, int accent) {
+        int white = 0xFFFFFFFF;
+        for (int i = 0; i < 5; i++) { // previous and next triangles
+            Theme.fill(g, middle - 26 + i, y + 4 - i, middle - 25 + i, y + 6 + i, white);
+            Theme.fill(g, middle + 25 - i, y + 4 - i, middle + 26 - i, y + 6 + i, white);
+        }
+        Theme.fill(g, middle - 28, y, middle - 26, y + 10, white);
+        Theme.fill(g, middle + 26, y, middle + 28, y + 10, white);
+        Theme.box(g, middle - 6, y - 1, 12, 12, accent);
+        if (playing) {
+            Theme.fill(g, middle - 3, y + 2, middle - 1, y + 8, white);
+            Theme.fill(g, middle + 1, y + 2, middle + 3, y + 8, white);
+        } else {
+            for (int i = 0; i < 4; i++) {
+                Theme.fill(g, middle - 2 + i, y + 2 + i, middle - 1 + i, y + 9 - i, white);
+            }
+        }
     }
 
     private static String clock(long ms) {
@@ -300,6 +338,39 @@ public final class Spotify {
         int mark = 36;
         Theme.fill(g, middle - mark / 2, y + 30, middle - mark / 2 + (int) (mark * progress), y + 31, accent);
         line(g, font, after, middle, y + 36, w - 16, 0x66FFFFFF);
+    }
+
+    // the first three words of the line on the left of your screen, the last three on the right
+    static void split(GuiGraphicsExtractor g, Font font) {
+        if (!Settings.on("Split Lyrics")) return;
+        Now now = now();
+        String current = now.current().trim();
+        if (current.isEmpty() || !now.synced()) return;
+        String[] words = current.split("\\s+");
+        int first = Math.min(3, words.length);
+        int from = Math.max(first, words.length - 3);
+        String left = String.join(" ", java.util.Arrays.copyOfRange(words, 0, first));
+        String right = String.join(" ", java.util.Arrays.copyOfRange(words, from, words.length));
+        int picked = Opt.colorIndex("Split Lyrics") == 0 ? 0xFFFFFF : Opt.color("Split Lyrics", 0xFFFFFFFF) & 0xFFFFFF;
+        float shown = Math.max(0.05F, now.fade()) * Opt.factor("Split Lyrics", "opacity");
+        int color = Opt.fade(0xFF000000 | picked, shown);
+        float size = 1.6F * Opt.factor("Split Lyrics", "size");
+        int slide = (int) ((1 - now.fade()) * 10);
+        side(g, font, left, g.guiWidth() / 2 - 26 - slide, g.guiHeight() / 2 - 14, size, g.guiWidth() / 2 - 40, color, true);
+        side(g, font, right, g.guiWidth() / 2 + 26 + slide, g.guiHeight() / 2 + 4, size, g.guiWidth() / 2 - 40, color, false);
+    }
+
+    // "edge" is the side of the text nearest your crosshair
+    private static void side(GuiGraphicsExtractor g, Font font, String text, int edge, int y, float size, int room,
+            int color, boolean endsThere) {
+        if (text.isEmpty()) return;
+        String bold = "\u00a7l" + text;
+        float fit = Math.min(size, room / (float) Math.max(1, font.width(bold)));
+        g.pose().pushMatrix();
+        g.pose().translate((float) edge, (float) y);
+        g.pose().scale(fit, fit);
+        g.text(font, bold, endsThere ? -font.width(bold) : 0, 0, color);
+        g.pose().popMatrix();
     }
 
     private static void line(GuiGraphicsExtractor g, Font font, String text, int middle, int y, int max, int color) {

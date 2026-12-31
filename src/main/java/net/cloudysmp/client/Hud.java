@@ -241,14 +241,14 @@ public final class Hud {
 
         @Override
         boolean measure(Minecraft mc) {
-            w = 160;
-            h = 36;
+            w = Spotify.CARD_W;
+            h = Spotify.CARD_H;
             return Settings.on("Spotify Now Playing");
         }
 
         @Override
         void draw(GuiGraphicsExtractor g, Minecraft mc) {
-            Spotify.card(g, mc.font, x, y, w, background() ? Opt.factor(title, "bg") : 0, Opt.color(title, 0xFF1DB954));
+            Spotify.card(g, mc.font, x, y, w, background() ? Opt.factor(title, "bg") : 0, Opt.color(title, 0xFFA855F7));
         }
     }
 
@@ -279,7 +279,7 @@ public final class Hud {
 
         @Override
         boolean measure(Minecraft mc) {
-            if (!Settings.on("Armor HUD")) return false;
+            if (!Settings.on("Armor HUD") || Settings.on("Armor By Hotbar")) return false;
             stacks.clear();
             for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST,
                     EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
@@ -347,49 +347,78 @@ public final class Hud {
 
         @Override
         boolean measure(Minecraft mc) {
-            w = 128;
-            h = 64;
+            w = 140;
+            h = 76;
             return Settings.on("Keystrokes");
         }
 
         @Override
         void draw(GuiGraphicsExtractor g, Minecraft mc) {
             boolean playing = mc.gui.screen() == null;
+            if (background()) { // the case the keys sit in
+                Theme.box(g, x, y + 2, 99, 72, shade(0xE0050508));
+                Theme.box(g, x, y, 99, 71, shade(0xF03A3A46));
+                Theme.box(g, x + 1, y + 1, 97, 69, shade(0xF0181820));
+            }
             for (Object[] key : LAYOUT) {
                 boolean down = playing && InputConstants.isKeyDown((Integer) key[1]);
-                cap(g, mc, (String) key[0], x + (Integer) key[2], y + (Integer) key[3] * 13, (Integer) key[4], 12,
-                        down);
+                cap(g, mc, (String) key[0], x + 3 + (Integer) key[2], y + 3 + (Integer) key[3] * 13,
+                        (Integer) key[4], down);
             }
-            // the mouse, with clicks per second under it
-            int mx = x + 98, my = y;
             boolean attack = playing && mc.options.keyAttack.isDown(), use = playing && mc.options.keyUse.isDown();
-            if (background()) Theme.box(g, mx, my, 30, 44, shade(0xB0101014));
-            cap(g, mc, "L", mx + 2, my + 2, 12, 20, attack);
-            cap(g, mc, "R", mx + 16, my + 2, 12, 20, use);
-            Theme.fill(g, mx + 14, my + 6, mx + 16, my + 15, Theme.light());
+            mouse(g, x + 122, y + 9, attack, use);
             long now = System.currentTimeMillis();
             int lcps = count(left, attack, leftWas, now), rcps = count(right, use, rightWas, now);
             leftWas = attack;
             rightWas = use;
-            small(g, mc, lcps + " | " + rcps, mx + 15, my + 47);
-            small(g, mc, "CPS", mx + 15, my + 56);
+            small(g, mc, lcps + " | " + rcps, x + 122, y + 59);
+            small(g, mc, "CPS", x + 122, y + 68);
         }
 
-        private void cap(GuiGraphicsExtractor g, Minecraft mc, String label, int kx, int ky, int width, int height,
-                boolean down) {
-            int back = down ? Theme.dark() : shade(0xA0101014);
-            if (down || background()) {
-                Theme.fill(g, kx + 1, ky, kx + width - 1, ky + height, back);
-                Theme.fill(g, kx, ky + 1, kx + 1, ky + height - 1, back);
-                Theme.fill(g, kx + width - 1, ky + 1, kx + width, ky + height - 1, back);
+        // how far the mouse reaches left and right of its middle, per line from the top
+        private static int reach(int row) {
+            if (row < 14) return (int) Math.round(15 * Math.sqrt(1 - Math.pow((14 - row) / 14.6, 2)));
+            if (row < 30) return (int) Math.round(15 - 1.6 * Math.sin((row - 14) / 16.0 * Math.PI));
+            return (int) Math.round(15 * Math.sqrt(1 - Math.pow((row - 30) / 18.0, 2)));
+        }
+
+        private void mouse(GuiGraphicsExtractor g, int middle, int top, boolean attack, boolean use) {
+            int rim = 0xFF55556A, shell = 0xFF23232D, button = 0xFF2F2F3C;
+            Theme.fill(g, middle - 1, top - 9, middle + 1, top, 0xFF3A3A46); // cable
+            for (int row = 0; row < 47; row++) {
+                int half = reach(row), py = top + row;
+                Theme.fill(g, middle - half, py, middle + half, py + 1, rim);
+                if (half < 2 || row == 0 || row == 46) continue;
+                Theme.fill(g, middle - half + 1, py, middle + half - 1, py + 1, shell);
+                if (row < 20) { // the two buttons
+                    Theme.fill(g, middle - half + 2, py, middle - 1, py + 1, attack ? Theme.light() : button);
+                    Theme.fill(g, middle + 1, py, middle + half - 2, py + 1, use ? Theme.light() : button);
+                } else if (row == 20) {
+                    Theme.fill(g, middle - half + 1, py, middle + half - 1, py + 1, rim);
+                }
+                if (row > 2 && half > 6) Theme.fill(g, middle - half + 2, py, middle - half + 3, py + 1, 0x30FFFFFF);
             }
+            Theme.box(g, middle - 3, top + 4, 6, 12, 0xFF101016); // scroll wheel
+            for (int notch = 0; notch < 4; notch++) {
+                Theme.fill(g, middle - 2, top + 6 + notch * 2, middle + 2, top + 7 + notch * 2, 0xFF8A8AA0);
+            }
+            Theme.box(g, middle - 3, top + 31, 6, 6, Theme.light()); // glowing logo
+        }
+
+        // a key with a side edge under it, it sinks when you press it
+        private void cap(GuiGraphicsExtractor g, Minecraft mc, String label, int kx, int ky, int width,
+                boolean down) {
+            int sink = down ? 1 : 0;
+            Theme.box(g, kx, ky + 1, width, 11, down ? Theme.dark() : 0xFF0B0B10);
+            Theme.box(g, kx, ky + sink, width, 10, down ? Theme.light() : 0xFF4A4A5A);
+            Theme.fill(g, kx + 1, ky + 1 + sink, kx + width - 1, ky + 9 + sink, down ? Theme.light() : 0xFF32323E);
             if (label.isEmpty()) {
-                Theme.fill(g, kx + 14, ky + height / 2, kx + width - 14, ky + height / 2 + 1, color());
+                Theme.fill(g, kx + 14, ky + 5 + sink, kx + width - 14, ky + 6 + sink, color());
                 return;
             }
-            float small = label.length() > 1 ? 0.7F : 0.85F;
+            float small = label.length() > 1 ? 0.65F : 0.8F;
             g.pose().pushMatrix();
-            g.pose().translate(kx + width / 2.0F, ky + height / 2.0F);
+            g.pose().translate(kx + width / 2.0F, ky + 5.0F + sink);
             g.pose().scale(small, small);
             Theme.text(g, mc.font, label, -mc.font.width(label) / 2, -4, color());
             g.pose().popMatrix();

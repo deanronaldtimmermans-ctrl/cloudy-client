@@ -52,6 +52,13 @@ public class CloudyClient implements ClientModInitializer {
         });
         Spotify.start();
         KillFx.register();
+        JumpCircle.register();
+        InventoryStyle.register();
+        HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, original -> (graphics, delta) -> {
+            if (Hotbar.custom()) Hotbar.draw(graphics);
+            else original.extractRenderState(graphics, delta);
+            Hotbar.armor(graphics);
+        });
         Capes.makeFolder();
         SwingBlock.register();
         LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register(SwingBlock::outline);
@@ -90,7 +97,10 @@ public class CloudyClient implements ClientModInitializer {
         double speed = Math.sqrt(dx * dx + dz * dz) * 20;
         if (speed < 200) topSpeed = Math.max(topSpeed, speed);
 
-        if (!(mc.gui.screen() instanceof HudEditScreen)) Hud.draw(g, mc, false);
+        if (!(mc.gui.screen() instanceof HudEditScreen)) {
+            Spotify.split(g, mc.font);
+            Hud.draw(g, mc, false);
+        }
 
         boolean lowArmor = false;
         for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST,

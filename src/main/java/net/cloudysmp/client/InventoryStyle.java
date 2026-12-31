@@ -1,0 +1,62 @@
+package net.cloudysmp.client;
+
+import net.cloudysmp.client.mixin.ContainerAccessor;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.inventory.Slot;
+
+// a dark purple inventory with the world blurred behind it
+final class InventoryStyle {
+    static void register() {
+        ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+            if (!(screen instanceof InventoryScreen inventory)) return;
+            ScreenEvents.beforeExtract(screen).register((s, g, mouseX, mouseY, delta) -> {
+                if (!Settings.on("Inventory Blur")) return;
+                try {
+                    g.nextStratum();
+                    g.blurBeforeThisStratum();
+                    g.nextStratum();
+                } catch (IllegalStateException alreadyBlurred) {
+                    // the game only allows one blur per frame
+                }
+            });
+            ScreenEvents.afterBackground(screen).register((s, g, mouseX, mouseY, delta) -> {
+                if (!Settings.on("Glass Inventory")) return;
+                ContainerAccessor spot = (ContainerAccessor) inventory;
+                draw(g, inventory, spot.blxnk$left(), spot.blxnk$top());
+            });
+        });
+    }
+
+    private static void draw(GuiGraphicsExtractor g, InventoryScreen screen, int x, int y) {
+        int panel = 0xFF1E1730, rim = Theme.light();
+        // the panel goes around the player model, so you still see yourself
+        g.fill(x + 3, y, x + 173, y + 8, panel);
+        g.fill(x, y + 3, x + 26, y + 163, panel);
+        g.fill(x + 26, y + 78, x + 176, y + 163, panel);
+        g.fill(x + 75, y + 8, x + 176, y + 78, panel);
+        g.fill(x + 173, y + 3, x + 176, y + 8, panel);
+        g.fill(x + 3, y + 163, x + 173, y + 166, panel);
+        g.fill(x + 1, y + 1, x + 3, y + 3, panel);
+        g.fill(x + 173, y + 1, x + 175, y + 3, panel);
+        g.fill(x + 1, y + 163, x + 3, y + 165, panel);
+        g.fill(x + 173, y + 163, x + 175, y + 165, panel);
+        g.fill(x + 3, y - 1, x + 173, y, rim);
+        g.fill(x + 3, y + 166, x + 173, y + 167, rim);
+        g.fill(x - 1, y + 3, x, y + 163, rim);
+        g.fill(x + 176, y + 3, x + 177, y + 163, rim);
+        for (Slot slot : screen.getMenu().slots) slot(g, x + slot.x - 1, y + slot.y - 1, 0xFF34264F, 0xFF4A3670);
+        // behind the dark "Crafting" title, so you can read it
+        Theme.box(g, x + 94, y + 4, 56, 12, 0xFFCBB8F0);
+        g.fill(x + 135, y + 34, x + 146, y + 37, rim); // arrow
+        g.fill(x + 146, y + 31, x + 148, y + 40, rim);
+        g.fill(x + 148, y + 33, x + 150, y + 38, rim);
+    }
+
+    private static void slot(GuiGraphicsExtractor g, int x, int y, int fill, int edge) {
+        g.fill(x + 1, y, x + 17, y + 18, edge);
+        g.fill(x, y + 1, x + 18, y + 17, edge);
+        g.fill(x + 1, y + 1, x + 17, y + 17, fill);
+    }
+}

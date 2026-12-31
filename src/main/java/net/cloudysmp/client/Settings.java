@@ -15,8 +15,8 @@ public final class Settings {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("cloudyclient.properties");
 
     static {
-        CATEGORIES.put("Spotify", new String[] {"Spotify Now Playing", "Spotify Lyrics", "Sky Lyrics"});
-        CATEGORIES.put("Cool FX", new String[] {"Black Hole", "Tornado", "Orbit Orbs", "Energy Rings", "Galaxy"});
+        CATEGORIES.put("Spotify", new String[] {"Spotify Now Playing", "Spotify Lyrics", "Split Lyrics", "Sky Lyrics"});
+        CATEGORIES.put("Cool FX", new String[] {"Black Hole", "Tornado", "Orbit Orbs", "Energy Rings", "Galaxy", "Jump Circle"});
         CATEGORIES.put("Cosmetics", new String[] {"Minion Mode", "Wings", "Cape", "Cloak", "China Hat", "Halo", "Demon Horns", "Armor HUD"});
         CATEGORIES.put("CPvP", new String[] {"Low Fire", "Custom Shield", "Small Items", "Low Hands and Shield", "Totem Count", "Crystal Count", "Obsidian Count", "Pearl Count", "XP Bottle Count", "Gapple Count", "Anchor Count", "Glowstone Count", "Arrow Count"});
         CATEGORIES.put("Items", new String[] {"God Apple Count", "Cobweb Count", "Ender Chest Count", "Shield Count", "Elytra Count", "Rocket Count", "Wind Charge Count", "Mace Count", "Chorus Count", "Golden Carrot Count", "Steak Count", "Potion Count", "Splash Potion Count", "Water Bucket Count", "Lava Bucket Count", "TNT Count", "Diamond Count", "Netherite Count", "Emerald Count", "Iron Count", "Gold Count", "Torch Count"});
@@ -28,7 +28,7 @@ public final class Settings {
         CATEGORIES.put("World", new String[] {"Zoom", "World Rain", "No Rain", "No View Bobbing"});
         CATEGORIES.put("Crosshair", new String[] {"Dot Crosshair", "Plus Crosshair", "Box Crosshair", "Big Crosshair", "Green Crosshair", "Purple Crosshair", "Red Crosshair"});
         CATEGORIES.put("Effects", new String[] {"Rain Overlay", "Snow Overlay", "Fireflies", "Falling Leaves", "Confetti", "Purple Tint", "Blue Tint", "Warm Tint", "Night Tint", "Cinematic Bars", "Screen Frame"});
-        CATEGORIES.put("HUD", new String[] {"Totem HUD", "Watermark", "Info Box", "Module List", "Player Card"});
+        CATEGORIES.put("HUD", new String[] {"Totem HUD", "Watermark", "Info Box", "Module List", "Player Card", "Glass Inventory", "Inventory Blur", "Custom Hotbar", "Armor By Hotbar"});
         CATEGORIES.put("Style", new String[] {"Purple Text", "Blue Text", "Green Text", "Yellow Text", "Rainbow Text", "No HUD Background", "HUD On Right", "Anti-Leak"});
         for (String[] names : CATEGORIES.values()) {
             for (String name : names) ON.put(name, false);
@@ -36,6 +36,10 @@ public final class Settings {
         ON.put("Module List", true);
         ON.put("Watermark", true);
         ON.put("Totem HUD", true);
+        for (String name : new String[] {"Jump Circle", "Glass Inventory", "Inventory Blur", "Custom Hotbar",
+                "Armor By Hotbar"}) {
+            ON.put(name, true);
+        }
     }
 
     // extra choices such as theme and widget positions

@@ -152,6 +152,18 @@ final class HeadRip {
             }
         });
 
+        if (age > 0.83F && age < GATHER) {
+            Blocks3D anvil = new Blocks3D(px);
+            anvil(anvil, at, sideways, px, fall, drop, age);
+            anvil.submit(context, fade * (float) Math.min(1, (GATHER - age) * 8));
+        }
+        if (age > GATHER) {
+            Blocks3D track = new Blocks3D(px);
+            rails(track, at, sideways, depth, px);
+            track.submit(context, fade * (float) Math.min(1, (age - GATHER) * 8));
+        }
+        if (age > 1.55F) train(context, at, sideways, depth, px, age, fade);
+
         int cheese = Opt.colorIndex("Kill Head Rip") == 0 ? 0xFFE0182D : Opt.color("Kill Head Rip", 0xFFE0182D);
         int yellow = Opt.fade(0xFF000000 | cheese, fade);
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(),
@@ -160,14 +172,8 @@ final class HeadRip {
             shadow(matrix, out, at, (7 + 4 * fall) * px, fade);
             if (screaming) scream(matrix, out, you, headFront, age, fade);
             if (age > 0.45F && age < HIT) cheese(matrix, out, them, head, age, yellow);
-            if (age > 0.83F && age < GATHER) {
-                anvil(matrix, out, at, sideways, px, fall, drop, age,
-                        fade * (float) Math.min(1, (GATHER - age) * 8));
-            }
-            if (age > GATHER) rails(matrix, out, at, sideways, depth, px, fade * (float) Math.min(1, (age - GATHER) * 8));
-            if (age > 1.55F) train(matrix, out, at, sideways, depth, px, age, fade);
             if (age > TRAIN) chunks(matrix, out, at, sideways, depth, px, (age - TRAIN) * RIP / 1000, fade);
-            if (age >= HIT) explosion(matrix, out, at, px, (age - HIT) * RIP / 1000, fade);
+            if (age >= HIT && age < GATHER) explosion(matrix, out, at, px, (age - HIT) * RIP / 1000, fade);
         });
     }
 
@@ -320,31 +326,23 @@ final class HeadRip {
         }
     }
 
-    // a real anvil shape that drops on the body and kicks up dust
-    private static void anvil(PoseStack.Pose matrix, VertexConsumer out, Vec3 at, Vec3 front, double px,
-            double fall, double drop, float age, float fade) {
+    // a real anvil with the real anvil textures, dropping on the body
+    private static void anvil(Blocks3D blocks, Vec3 at, Vec3 front, double px, double fall, double drop,
+            float age) {
         double bottom = fall < 1 ? 80 - 56 * fall * fall : 24 * (1 - drop);
         double bounce = age > HIT + 0.035F && age < HIT + 0.09F
                 ? Math.sin((age - HIT - 0.035) / 0.055 * Math.PI) * 2.5 : 0;
         Vec3 right = new Vec3(-front.z, 0, front.x);
         // from, to, half width, half length in anvil pixels
-        double[][] parts = {{0, 4, 6, 6}, {4, 5, 4, 5}, {5, 10, 2, 4}, {10, 16, 5, 8}};
-        List<Face> faces = new ArrayList<>();
+        double[][] parts = {{0, 4, 6, 6}, {4, 5, 4, 5}, {5, 10, 2, 4}, {10, 15.9, 5, 8}};
         for (double[] part : parts) {
             Vec3 c = at.add(UP.scale((bottom + bounce + (part[0] + part[1]) / 2) * px));
-            Vec3 x = front.scale(part[3] * px), y = UP.scale((part[1] - part[0]) / 2 * px),
-                    z = right.scale(part[2] * px);
-            faces.add(new Face(c.add(x), y, z, 0xFF3A3A3E));
-            faces.add(new Face(c.subtract(x), y, z, 0xFF3A3A3E));
-            faces.add(new Face(c.add(z), x, y, 0xFF47474C));
-            faces.add(new Face(c.subtract(z), x, y, 0xFF303034));
-            faces.add(new Face(c.add(y), x, z, part[1] == 16 ? 0xFF6A6A70 : 0xFF525258));
-            faces.add(new Face(c.subtract(y), x, z, 0xFF222226));
+            blocks.box(c, front.scale(part[3] * px), UP.scale((part[1] - part[0]) / 2 * px),
+                    right.scale(part[2] * px), "anvil");
         }
-        faces.sort((a, b) -> Double.compare(length(b.middle()), length(a.middle()))); // far ones first
-        for (Face face : faces) {
-            plain(matrix, out, face.middle(), face.a(), face.b(), Opt.fade(face.color(), fade));
-        }
+        // the worn top plate
+        blocks.box(at.add(UP.scale((bottom + bounce + 15.95) * px)), front.scale(8 * px), UP.scale(0.05 * px),
+                right.scale(5 * px), "anvil_top");
     }
 
     // the body bursts, flies back together on the track, and bursts again when the train hits it
@@ -436,57 +434,105 @@ final class HeadRip {
         }
     }
 
-    private static void rails(PoseStack.Pose matrix, VertexConsumer out, Vec3 at, Vec3 along, Vec3 depth,
-            double px, float fade) {
-        List<Face> faces = new ArrayList<>();
+    private static void rails(Blocks3D blocks, Vec3 at, Vec3 along, Vec3 depth, double px) {
         for (int i = -10; i <= 10; i++) { // wooden sleepers
-            solid(faces, at.add(along.scale(i * 12 * px)).add(UP.scale(0.4 * px)), along.scale(2.5 * px),
-                    UP.scale(0.4 * px), depth.scale(12 * px), 0xFF8A6436);
+            blocks.box(at.add(along.scale(i * 12 * px)).add(UP.scale(0.4 * px)), along.scale(2.5 * px),
+                    UP.scale(0.4 * px), depth.scale(13 * px), "spruce_planks");
         }
         for (int side = -1; side <= 1; side += 2) {
-            solid(faces, at.add(depth.scale(side * 8 * px)).add(UP.scale(1.3 * px)), along.scale(125 * px),
-                    UP.scale(0.6 * px), depth.scale(0.8 * px), 0xFFB9BCC2);
+            blocks.box(at.add(depth.scale(side * 8 * px)).add(UP.scale(1.5 * px)), along.scale(125 * px),
+                    UP.scale(0.8 * px), depth.scale(0.9 * px), "iron_block");
         }
-        draw(matrix, out, faces, fade);
     }
 
-    // a locomotive with a wooden wagon behind it
-    private static void train(PoseStack.Pose matrix, VertexConsumer out, Vec3 at, Vec3 along, Vec3 depth,
-            double px, float age, float fade) {
+    // a steam locomotive with a round boiler, turning wheels and a wooden wagon
+    private static void train(LevelRenderContext context, Vec3 at, Vec3 along, Vec3 depth, double px, float age,
+            float fade) {
         double nose = -150 + (age - 1.55) * 800; // where the front of the train is, in pixels
         if (nose > 260) return;
         float shown = fade * (float) Math.max(0, Math.min(1, (230 - nose) / 60));
-        List<Face> faces = new ArrayList<>();
-        // middle behind the front, height, half length, half height, half width, colour
-        double[][] boxes = {
-            {2, 6, 2, 2, 11, 0xFFB3202A},
-            {19, 15, 15, 8, 9, 0xFF2B2D33},
-            {5, 15, 1, 6, 6, 0xFFD8A531},
-            {42, 20, 8, 13, 11, 0xFFB3202A},
-            {42, 34.5, 10, 1.5, 13, 0xFF222226},
-            {13, 28, 3, 5, 3, 0xFF1B1B1E},
-            {13, 34, 4.5, 1.5, 4.5, 0xFF1B1B1E},
-            {27, 8, 23, 1.5, 10, 0xFF3A3A40},
-            {82, 16, 26, 9, 12, 0xFF8A6436},
-            {82, 6, 26, 1.5, 10, 0xFFC9CCD1}};
-        for (double[] box : boxes) {
-            solid(faces, at.add(along.scale((nose - box[0]) * px)).add(UP.scale(box[1] * px)),
-                    along.scale(box[2] * px), UP.scale(box[3] * px), depth.scale(box[4] * px), (int) (long) box[5]);
+        Blocks3D blocks = new Blocks3D(px);
+        Vec3 zero = at.add(along.scale(nose * px));
+        // behind the front, height, side, half length, half height, half width
+        part(blocks, zero, along, depth, px, 30, 8, 0, 29, 1.5, 9, "black_concrete"); // frame
+        part(blocks, zero, along, depth, px, 1.5, 9, 0, 1.5, 3, 11, "red_concrete"); // buffer beam
+        for (int bar = -2; bar <= 2; bar++) { // cow catcher
+            part(blocks, zero, along, depth, px, -1.5, 4, bar * 4.5, 2, 3, 0.8, "iron_block");
         }
-        for (double wheel : new double[] {9, 24, 41, 64, 100}) {
-            for (int side = -1; side <= 1; side += 2) {
-                solid(faces, at.add(along.scale((nose - wheel) * px)).add(UP.scale(5 * px))
-                        .add(depth.scale(side * 10.5 * px)), along.scale(4 * px), UP.scale(4 * px),
-                        depth.scale(1 * px), 0xFF141416);
+        for (int turn = 0; turn < 4; turn++) { // round boiler out of four turned boxes
+            double angle = Math.PI / 8 * turn * 2;
+            Vec3 y = UP.scale(Math.cos(angle)).add(depth.scale(Math.sin(angle)));
+            Vec3 z = depth.scale(Math.cos(angle)).subtract(UP.scale(Math.sin(angle)));
+            Vec3 middle = zero.add(along.scale(-19 * px)).add(UP.scale(18.5 * px));
+            blocks.box(middle, along.scale((15 - turn * 0.02) * px), y.scale(9 * px), z.scale(3.8 * px),
+                    "polished_blackstone");
+            for (double band : new double[] {5, 19, 32}) {
+                blocks.box(zero.add(along.scale(-band * px)).add(UP.scale(18.5 * px)), along.scale((1 - turn * 0.02) * px),
+                        y.scale(9.5 * px), z.scale(4 * px), "gold_block");
             }
         }
-        for (int puff = 0; puff < 9; puff++) { // chimney smoke
-            double half = (3 + puff * 0.8) * px;
-            Vec3 c = at.add(along.scale((nose - 13 - puff * 11) * px))
-                    .add(UP.scale((40 + puff * 3.5 + Math.sin(age * 60 + puff) * 1.5) * px));
-            faces.add(new Face(c, along.scale(half), UP.scale(half), 0x90D9D9D9));
+        part(blocks, zero, along, depth, px, 3, 18.5, 0, 0.8, 4, 4, "iron_block"); // front door
+        part(blocks, zero, along, depth, px, 6, 29, 0, 2, 2.5, 2, "yellow_concrete"); // lamp
+        part(blocks, zero, along, depth, px, 14, 31, 0, 3, 5, 3, "black_concrete"); // chimney
+        part(blocks, zero, along, depth, px, 14, 37, 0, 4.5, 1.5, 4.5, "black_concrete");
+        part(blocks, zero, along, depth, px, 25, 29, 0, 3, 2.5, 3, "gold_block"); // steam dome
+        part(blocks, zero, along, depth, px, 43, 15, 0, 9, 7, 11, "red_concrete"); // cab
+        for (int side = -1; side <= 1; side += 2) {
+            for (double post : new double[] {35, 51}) {
+                part(blocks, zero, along, depth, px, post, 27, side * 10, 1, 5, 1, "red_concrete");
+            }
+            part(blocks, zero, along, depth, px, 43, 27, side * 10, 7, 5, 0.3, "light_blue_concrete");
         }
-        draw(matrix, out, faces, shown);
+        part(blocks, zero, along, depth, px, 43, 33.5, 0, 11, 1.5, 13, "black_concrete"); // roof
+        part(blocks, zero, along, depth, px, 57, 8, 0, 3, 1, 2, "iron_block"); // coupling
+        part(blocks, zero, along, depth, px, 84, 8, 0, 25, 1.5, 9, "black_concrete"); // wagon
+        part(blocks, zero, along, depth, px, 84, 11, 0, 25, 1.5, 11, "spruce_planks");
+        for (int side = -1; side <= 1; side += 2) {
+            part(blocks, zero, along, depth, px, 84, 18, side * 10, 25, 6, 1, "oak_planks");
+            part(blocks, zero, along, depth, px, 84 + side * 24, 18, 0, 1, 6, 9, "oak_planks");
+        }
+        part(blocks, zero, along, depth, px, 84, 16, 0, 23, 5, 9, "coal_block");
+        double roll = nose / 5.5;
+        for (double wheel : new double[] {10, 24, 42, 68, 100}) {
+            for (int side = -1; side <= 1; side += 2) {
+                Vec3 middle = zero.add(along.scale(-wheel * px)).add(UP.scale(5.5 * px))
+                        .add(depth.scale(side * 10.5 * px));
+                for (int turn = 0; turn < 3; turn++) { // three turned squares make a round wheel
+                    double angle = roll + Math.PI / 6 * turn;
+                    Vec3 x = along.scale(Math.cos(angle)).add(UP.scale(Math.sin(angle)));
+                    Vec3 y = UP.scale(Math.cos(angle)).subtract(along.scale(Math.sin(angle)));
+                    blocks.box(middle, x.scale(3.9 * px), y.scale(3.9 * px), depth.scale((1 - turn * 0.05) * px),
+                            "polished_blackstone");
+                }
+                blocks.box(middle.add(depth.scale(side * 1.1 * px)), along.scale(1.2 * px), UP.scale(1.2 * px),
+                        depth.scale(0.4 * px), "iron_block");
+            }
+        }
+        for (int side = -1; side <= 1; side += 2) { // the rod that drives the wheels
+            double x = 17 - Math.cos(roll) * 2, y = 5.5 + Math.sin(roll) * 2;
+            part(blocks, zero, along, depth, px, x + 8, y, side * 12.3, 17, 0.7, 0.4, "iron_block");
+        }
+        blocks.submit(context, shown);
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(),
+                (matrix, out) -> {
+            for (int puff = 0; puff < 14; puff++) { // chimney smoke
+                double grown = puff + (age * 30 % 1);
+                double half = (2.5 + grown * 0.6) * px;
+                Vec3 c = zero.add(along.scale(-(14 + grown * 9) * px))
+                        .add(UP.scale((41 + grown * 2.6 + Math.sin(puff * 2.4) * 2) * px))
+                        .add(depth.scale(Math.cos(puff * 2.4) * 3 * px));
+                int color = Opt.fade(0xFFD6D6D6, shown * (float) (0.5 * (1 - grown / 15)));
+                plain(matrix, out, c, along.scale(half), UP.scale(half), color);
+                plain(matrix, out, c, depth.scale(half), UP.scale(half), color);
+                plain(matrix, out, c, along.scale(half), depth.scale(half), color);
+            }
+        });
+    }
+
+    private static void part(Blocks3D blocks, Vec3 zero, Vec3 along, Vec3 depth, double px, double back,
+            double height, double side, double halfLong, double halfHigh, double halfWide, String texture) {
+        blocks.box(zero.add(along.scale(-back * px)).add(UP.scale(height * px)).add(depth.scale(side * px)),
+                along.scale(halfLong * px), UP.scale(halfHigh * px), depth.scale(halfWide * px), texture);
     }
 
     // little red and dark blocks that fly off when the train hits

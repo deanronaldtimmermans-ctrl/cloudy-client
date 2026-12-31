@@ -114,6 +114,12 @@ public final class Descriptions {
         TEXT.put("Cloak", "A long cloak, press F5");
         TEXT.put("China Hat", "Hat on your head, press F5");
         TEXT.put("Halo", "Halo on your head, press F5");
+        TEXT.put("Split Lyrics", "Words left and right of you");
+        TEXT.put("Jump Circle", "Pink circle when you jump");
+        TEXT.put("Glass Inventory", "Dark purple inventory");
+        TEXT.put("Inventory Blur", "Blur behind your inventory");
+        TEXT.put("Custom Hotbar", "Dark purple hotbar");
+        TEXT.put("Armor By Hotbar", "Armor next to the hotbar");
         TEXT.put("Demon Horns", "Horns on your head, press F5");
         TEXT.put("Armor HUD", "Armor icons on screen");
         TEXT.put("HUD On Right", "Moves text right");

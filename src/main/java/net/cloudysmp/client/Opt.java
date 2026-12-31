@@ -42,7 +42,7 @@ public final class Opt {
         if (isWidget(name) || isLine(name)) return true;
         if (name.endsWith("Warning") || name.equals("Break Reminder")) return true;
         if (name.equals("Wings") || name.equals("Cape") || name.equals("Cloak") || name.equals("China Hat")
-                || name.equals("Halo") || name.equals("Demon Horns") || in("Cool FX", name) || in("Kill Effects", name) || in("Swing", name) || name.equals("Sky Lyrics")) return true;
+                || name.equals("Halo") || name.equals("Demon Horns") || in("Cool FX", name) || in("Kill Effects", name) || in("Swing", name) || name.equals("Sky Lyrics") || name.equals("Split Lyrics")) return true;
         return name.endsWith("Crosshair") || name.equals("Screen Frame");
     }
 
@@ -86,6 +86,9 @@ public final class Opt {
             out.add(percent("fill", "Fill", 0, 60, 0));
         } else if (name.equals("Minion Mode")) {
             out.add(percent("size", "How small", 25, 90, 50));
+        } else if (name.equals("Split Lyrics")) {
+            out.add(OPACITY);
+            out.add(percent("size", "Size", 50, 200, 100));
         } else if (name.equals("Sky Lyrics")) {
             out.add(OPACITY);
             out.add(percent("size", "Size", 50, 300, 100));

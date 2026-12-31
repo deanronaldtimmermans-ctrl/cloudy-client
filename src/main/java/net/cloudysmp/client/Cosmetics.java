@@ -25,13 +25,16 @@ public final class Cosmetics {
             Sky.render(context);
             SkyLyrics.render(context, p);
             KillFx.render(context);
+            JumpCircle.render(context);
             SwingBlock.swing(context);
         }
         if (p == null || p.isInvisible() || p.isSpectator()) return;
         Effects3D.render(context, p);
         boolean cape = Settings.on("Cape"), cloak = Settings.on("Cloak");
         if (!(wings || hat || halo || horns || cape || cloak)) return;
-        if (mc.options.getCameraType().isFirstPerson() || p.isSleeping() || p.isSwimming() || p.isFallFlying()) return;
+        boolean flying = p.isFallFlying();
+        if (mc.options.getCameraType().isFirstPerson() || p.isSleeping() || p.isSwimming()) return;
+        if (flying && !wings) return;
 
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         Vec3 camera = context.levelState().cameraRenderState.pos;
@@ -48,12 +51,18 @@ public final class Cosmetics {
         Style hornStyle = Style.of("Demon Horns");
 
         Mini.anchor(feet.x, feet.y, feet.z);
+        // gliding lays your body flat (and head down when you dive), the wings turn with it
+        double tilt = flying ? Math.PI / 2 + pitch : 0;
 
         PoseStack pose = context.poseStack();
         context.submitNodeCollector().submitCustomGeometry(pose, RenderTypes.debugQuads(), (matrix, out) -> {
+            if (flying) {
+                wings(matrix, out, feet, bodyYaw, false, flapTime, wingSize, wingUp, wingStyle, tilt);
+                return;
+            }
             if (cloak) Capes.cloak(matrix, out, feet, bodyYaw, sneaking, speed, time);
             else if (cape) Capes.cape(matrix, out, feet, bodyYaw, sneaking, speed, time);
-            if (wings) wings(matrix, out, feet, bodyYaw, sneaking, flapTime, wingSize, wingUp, wingStyle);
+            if (wings) wings(matrix, out, feet, bodyYaw, sneaking, flapTime, wingSize, wingUp, wingStyle, 0);
             double neck = sneaking ? 1.17 : 1.41;
             Head head = new Head(feet.x, feet.y + neck, feet.z, headYaw, pitch);
             if (hat) hat(matrix, out, head, hatStyle);
@@ -63,11 +72,11 @@ public final class Cosmetics {
     }
 
     private static void wings(PoseStack.Pose matrix, VertexConsumer out, Vec3 feet, double yaw,
-            boolean sneaking, double time, double size, double up, Style style) {
+            boolean sneaking, double time, double size, double up, Style style, double tilt) {
         double flap = 0.28 + 0.16 * Math.sin(time * 2.6);
         for (int side = -1; side <= 1; side += 2) {
             Wing wing = new Wing(matrix, out, feet.x, feet.y + (sneaking ? 0.95 : 1.15) + up, feet.z,
-                    yaw, side, flap, sneaking ? 0.3 : 0.16, size, style);
+                    yaw, side, flap, sneaking ? 0.3 : 0.16, size, style, feet.y, tilt);
             int shape = Opt.get("Wings", "style");
             if (shape != 0) {
                 WingStyles.draw(wing, shape, time);
@@ -137,13 +146,16 @@ public final class Cosmetics {
     }
 
     record Wing(PoseStack.Pose matrix, VertexConsumer out, double x, double y, double z,
-            double yaw, int side, double flap, double behind, double size, Style style) {
+            double yaw, int side, double flap, double behind, double size, Style style, double floor, double tilt) {
         void vertex(double[] point, double depth, int color) {
             double sideways = side * (0.06 + point[0] * size * Math.cos(flap));
             double back = behind + point[0] * size * Math.sin(flap) + depth;
-            double px = x - Math.cos(yaw) * sideways + Math.sin(yaw) * back;
-            double pz = z - Math.sin(yaw) * sideways - Math.cos(yaw) * back;
-            out.addVertex(matrix, Mini.x(px), Mini.y(y + point[1] * size), Mini.z(pz))
+            double high = y - floor + point[1] * size;
+            double turned = back * Math.cos(tilt) - high * Math.sin(tilt);
+            double raised = back * Math.sin(tilt) + high * Math.cos(tilt);
+            double px = x - Math.cos(yaw) * sideways + Math.sin(yaw) * turned;
+            double pz = z - Math.sin(yaw) * sideways - Math.cos(yaw) * turned;
+            out.addVertex(matrix, Mini.x(px), Mini.y(floor + raised), Mini.z(pz))
                     .setColor(style.apply(color));
         }
 
