@@ -2,6 +2,6 @@
   "required": true,
   "package": "net.cloudysmp.client.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["HandsMixin", "FireMixin", "MinionMixin", "ContainerAccessor", "ElytraMixin", "ShakeMixin", "LookMixin", "ScrollMixin", "SwordMixin"],
+  "client": ["HandsMixin", "FireMixin", "MinionMixin", "ContainerAccessor", "ElytraMixin", "ShakeMixin", "LookMixin", "ScrollMixin"],
   "injectors": { "defaultRequire": 0 }
 }

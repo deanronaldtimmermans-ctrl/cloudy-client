@@ -76,7 +76,7 @@ final class Hotbar {
 
     private static void item(GuiGraphicsExtractor g, Minecraft mc, ItemStack stack, int x, int y) {
         if (stack.isEmpty()) return;
-        g.item(Swords.skin(stack), x, y);
+        g.item(stack, x, y);
         g.itemDecorations(mc.font, stack, x, y);
     }
 

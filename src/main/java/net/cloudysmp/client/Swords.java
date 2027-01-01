@@ -1,24 +1,36 @@
 package net.cloudysmp.client;
 
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
+import net.minecraft.client.renderer.item.ItemModel;
 
-// draws your swords as knives and other blades. Only on your screen: the real item never changes
-public final class Swords {
+/*
+ * Draws swords as knives and other blades, everywhere on your screen. The real item never changes.
+ * The game builds one model for every sword; we wrap it and pick the blade while it is being drawn.
+ */
+final class Swords {
     static final String[] STYLES = {"Knife", "Karambit", "Katana", "Dagger", "Butterfly", "Neon"};
+    private static final Map<String, ItemModel> BLADES = new ConcurrentHashMap<>();
 
-    public static ItemStack skin(ItemStack stack) {
-        if (!Settings.on("Cool Swords") || stack.isEmpty()) return stack;
-        String material = stack.is(Items.NETHERITE_SWORD) ? "netherite" : stack.is(Items.DIAMOND_SWORD) ? "diamond"
-                : stack.is(Items.IRON_SWORD) ? "iron" : stack.is(Items.GOLDEN_SWORD) ? "golden"
-                : stack.is(Items.COPPER_SWORD) ? "copper" : stack.is(Items.STONE_SWORD) ? "stone"
-                : stack.is(Items.WOODEN_SWORD) ? "wooden" : null;
-        if (material == null) return stack;
-        ItemStack look = stack.copy();
-        look.set(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("cloudyclient",
-                STYLES[Opt.get("Cool Swords", "style")].toLowerCase(java.util.Locale.ROOT) + "_" + material));
-        return look;
+    static void register() {
+        ModelLoadingPlugin.register(plugin -> plugin.modifyItemModelAfterBake().register((model, context) -> {
+            var id = context.itemId();
+            if (id.getNamespace().equals("cloudyclient")) {
+                BLADES.put(id.getPath(), model);
+                return model;
+            }
+            if (!id.getNamespace().equals("minecraft") || !id.getPath().endsWith("_sword")) return model;
+            String material = id.getPath().substring(0, id.getPath().length() - "_sword".length());
+            ItemModel wrapped = (state, stack, resolver, displayContext, level, owner, seed) -> {
+                ItemModel blade = null;
+                if (Settings.on("Cool Swords")) {
+                    String style = STYLES[Opt.get("Cool Swords", "style")].toLowerCase(java.util.Locale.ROOT);
+                    blade = BLADES.get(style + "_" + material);
+                }
+                (blade == null ? model : blade).update(state, stack, resolver, displayContext, level, owner, seed);
+            };
+            return wrapped;
+        }));
     }
 }

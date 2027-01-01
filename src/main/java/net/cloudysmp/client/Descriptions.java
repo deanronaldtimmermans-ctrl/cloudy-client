@@ -121,6 +121,7 @@ public final class Descriptions {
         TEXT.put("Split Lyrics", "Words left and right of you");
         TEXT.put("Jump Circle", "Circle and shockwave");
         TEXT.put("Anchor Shake", "Anchors shake the ground");
+        TEXT.put("Pink Trail", "A trail behind you");
         TEXT.put("Glass Inventory", "Dark purple inventory");
         TEXT.put("Fast Mouse", "Shift-drag moves items");
         TEXT.put("FPS Display", "FPS pill with bars");

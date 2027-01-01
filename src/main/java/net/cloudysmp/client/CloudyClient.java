@@ -54,6 +54,8 @@ public class CloudyClient implements ClientModInitializer {
         KillFx.register();
         JumpCircle.register();
         AnchorShake.register();
+        Swords.register();
+        Trail.register();
         Nametags.register();
         Freelook.register();
         FpsBoost.register();
@@ -122,7 +124,6 @@ public class CloudyClient implements ClientModInitializer {
         var level = mc.level;
         int w = g.guiWidth(), h = g.guiHeight();
         effects(g, w, h, System.currentTimeMillis());
-        Nametags.draw(g);
 
         double dx = p.getX() - p.xo, dz = p.getZ() - p.zo;
         double speed = Math.sqrt(dx * dx + dz * dz) * 20;

@@ -16,7 +16,7 @@ public final class Settings {
 
     static {
         CATEGORIES.put("Spotify", new String[] {"Spotify Now Playing", "Spotify Lyrics", "Split Lyrics", "Sky Lyrics"});
-        CATEGORIES.put("Cool FX", new String[] {"Black Hole", "Tornado", "Orbit Orbs", "Energy Rings", "Galaxy", "Jump Circle", "Anchor Shake"});
+        CATEGORIES.put("Cool FX", new String[] {"Black Hole", "Tornado", "Orbit Orbs", "Energy Rings", "Galaxy", "Jump Circle", "Anchor Shake", "Pink Trail"});
         CATEGORIES.put("Cosmetics", new String[] {"Minion Mode", "Wings", "Cape", "Cloak", "China Hat", "Halo", "Demon Horns", "Armor HUD"});
         CATEGORIES.put("CPvP", new String[] {"Low Fire", "Custom Shield", "Small Items", "Low Hands and Shield", "Totem Count", "Crystal Count", "Obsidian Count", "Pearl Count", "XP Bottle Count", "Gapple Count", "Anchor Count", "Glowstone Count", "Arrow Count"});
         CATEGORIES.put("Items", new String[] {"God Apple Count", "Cobweb Count", "Ender Chest Count", "Shield Count", "Elytra Count", "Rocket Count", "Wind Charge Count", "Mace Count", "Chorus Count", "Golden Carrot Count", "Steak Count", "Potion Count", "Splash Potion Count", "Water Bucket Count", "Lava Bucket Count", "TNT Count", "Diamond Count", "Netherite Count", "Emerald Count", "Iron Count", "Gold Count", "Torch Count"});
@@ -36,7 +36,7 @@ public final class Settings {
         ON.put("Module List", true);
         ON.put("Watermark", true);
         ON.put("Totem HUD", true);
-        for (String name : new String[] {"Jump Circle", "Anchor Shake", "Freelook", "Cool Swords", "Elytra Crosshair", "Glass Inventory", "Inventory Blur", "Custom Hotbar",
+        for (String name : new String[] {"Jump Circle", "Anchor Shake", "Pink Trail", "Freelook", "Cool Swords", "Elytra Crosshair", "Glass Inventory", "Inventory Blur", "Custom Hotbar",
                 "Armor By Hotbar", "Fast Mouse", "FPS Display", "Player Nametags"}) {
             ON.put(name, true);
         }

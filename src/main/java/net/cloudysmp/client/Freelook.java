@@ -14,9 +14,9 @@ public final class Freelook {
 
     static int key() {
         try {
-            return Integer.parseInt(Settings.get("freelook.key", "25")); // V
+            return Integer.parseInt(Settings.get("freelook.key", "14")); // K
         } catch (NumberFormatException e) {
-            return 25;
+            return 14;
         }
     }
 
