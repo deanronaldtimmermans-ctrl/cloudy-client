@@ -97,7 +97,7 @@ public final class Hud {
 
     public static final List<Widget> WIDGETS = List.of(
             new Mark(), new Info(), new Modules(), new SpotifyCard(), new Lyrics(), new Armor(), new Keys(),
-            new Server(), new PlayerCard(), new Totems());
+            new Server(), new PlayerCard(), new Totems(), new FpsPill());
 
     public static void draw(GuiGraphicsExtractor g, Minecraft mc, boolean editing) {
         if (mc.player == null) return;
@@ -465,6 +465,46 @@ public final class Hud {
             // drawn after the picture, a little to the right of its corner
             Theme.text(g, mc.font, "\u00a7l" + text, x + 19 - mc.font.width(text), y + 9,
                     total == 0 ? 0xFFFF5555 : color());
+        }
+    }
+
+    // a small dark pill with your FPS and signal bars
+    private static final class FpsPill extends Widget {
+        private String text = "";
+        private int fps;
+        private long read;
+
+        FpsPill() {
+            super("fps", "FPS Display", 0.5, 0.01);
+        }
+
+        @Override
+        boolean measure(Minecraft mc) {
+            if (!Settings.on("FPS Display")) return false;
+            if (System.currentTimeMillis() - read > 250) {
+                read = System.currentTimeMillis();
+                fps = mc.getFps();
+                text = "\u00a7l" + fps + " FPS";
+            }
+            w = mc.font.width(text) + 44;
+            h = 17;
+            return true;
+        }
+
+        @Override
+        void draw(GuiGraphicsExtractor g, Minecraft mc) {
+            if (background()) Theme.box(g, x, y, w, h, shade(0xE0131019));
+            int accent = Theme.light();
+            for (int row = 0; row < 7; row++) { // a little diamond
+                int half = 3 - Math.abs(row - 3);
+                Theme.fill(g, x + 10 - half, y + 5 + row, x + 11 + half, y + 6 + row, accent);
+            }
+            Theme.text(g, mc.font, text, x + 18, y + 5, color());
+            int bars = fps >= 240 ? 5 : fps >= 144 ? 4 : fps >= 90 ? 3 : fps >= 45 ? 2 : 1;
+            for (int i = 0; i < 5; i++) {
+                int bx = x + w - 21 + i * 3;
+                Theme.fill(g, bx, y + 11 - i, bx + 2, y + 13, i < bars ? accent : 0xFF3A3350);
+            }
         }
     }
 

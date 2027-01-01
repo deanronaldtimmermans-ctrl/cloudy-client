@@ -93,6 +93,10 @@ public final class Descriptions {
         TEXT.put("Kill Skull", "A skull floats up");
         TEXT.put("Kill Head Rip", "Head rip, anvil, then a train");
         TEXT.put("Swing Effect", "A streak when you swing");
+        TEXT.put("Cool Swords", "6 knife and sword skins");
+        TEXT.put("Freelook", "Hold a key, look around");
+        TEXT.put("FPS Boost", "Lower settings, more FPS");
+        TEXT.put("Elytra Crosshair", "Wings while you fly");
         TEXT.put("Block Outline", "Your own block outline");
         TEXT.put("Swing", "Swing and block");
         TEXT.put("Kill Lightning", "Lightning when you kill");
@@ -118,6 +122,9 @@ public final class Descriptions {
         TEXT.put("Jump Circle", "Circle and shockwave");
         TEXT.put("Anchor Shake", "Anchors shake the ground");
         TEXT.put("Glass Inventory", "Dark purple inventory");
+        TEXT.put("Fast Mouse", "Shift-drag moves items");
+        TEXT.put("FPS Display", "FPS pill with bars");
+        TEXT.put("Player Nametags", "Face, health and money");
         TEXT.put("Inventory Blur", "Strong blur behind menus");
         TEXT.put("Custom Hotbar", "Dark purple hotbar");
         TEXT.put("Armor By Hotbar", "Armor next to the hotbar");

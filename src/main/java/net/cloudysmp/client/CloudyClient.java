@@ -54,8 +54,12 @@ public class CloudyClient implements ClientModInitializer {
         KillFx.register();
         JumpCircle.register();
         AnchorShake.register();
+        Nametags.register();
+        Freelook.register();
+        FpsBoost.register();
         LevelRenderEvents.COLLECT_SUBMITS.register(AnchorShake::render);
         InventoryStyle.register();
+        FastMouse.register();
         StrongBlur.register();
         HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, original -> (graphics, delta) -> {
             if (Hotbar.custom()) Hotbar.draw(graphics);
@@ -79,9 +83,32 @@ public class CloudyClient implements ClientModInitializer {
 
     private static boolean ownCrosshair() {
         for (String name : Settings.CATEGORIES.get("Crosshair")) {
-            if (Settings.on(name)) return true;
+            if (name.equals("Elytra Crosshair") ? elytra() : Settings.on(name)) return true;
         }
         return false;
+    }
+
+    private static boolean elytra() {
+        var p = Minecraft.getInstance().player;
+        return Settings.on("Elytra Crosshair") && p != null && p.isFallFlying();
+    }
+
+    private static final String[] WINGS = {
+        "......#.#......", "....###.###....", "..#####.#####..", ".######.######.", "###.###.###.###",
+        "##..##...##..##", "#...#.....#...#"};
+
+    // two little wings while you fly
+    private static void wings(GuiGraphicsExtractor g, int x, int y) {
+        for (int pass = 0; pass < 2; pass++) {
+            for (int row = 0; row < WINGS.length; row++) {
+                for (int col = 0; col < WINGS[row].length(); col++) {
+                    if (WINGS[row].charAt(col) != '#') continue;
+                    int px = x - 7 + col, py = y - 3 + row;
+                    if (pass == 0) g.fill(px - 1, py - 1, px + 2, py + 2, 0xA0100818);
+                    else g.fill(px, py, px + 1, py + 1, row < 3 ? 0xFFFFFFFF : Theme.light());
+                }
+            }
+        }
     }
 
     private static final long STARTED = System.currentTimeMillis();
@@ -95,6 +122,7 @@ public class CloudyClient implements ClientModInitializer {
         var level = mc.level;
         int w = g.guiWidth(), h = g.guiHeight();
         effects(g, w, h, System.currentTimeMillis());
+        Nametags.draw(g);
 
         double dx = p.getX() - p.xo, dz = p.getZ() - p.zo;
         double speed = Math.sqrt(dx * dx + dz * dz) * 20;
@@ -133,7 +161,11 @@ public class CloudyClient implements ClientModInitializer {
             wy += 11 * size;
         }
 
-        if (mc.options.getCameraType().isFirstPerson()) crosshair(g, w / 2, h / 2);
+        if (mc.options.getCameraType().isFirstPerson()) {
+            if (elytra()) wings(g, w / 2, h / 2);
+            else crosshair(g, w / 2, h / 2);
+        }
+        Freelook.draw(g);
 
     }
 

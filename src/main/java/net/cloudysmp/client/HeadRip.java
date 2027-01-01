@@ -18,7 +18,8 @@ import net.minecraft.world.phys.Vec3;
 
 // Their skin stands up, a copy of you (in your skin) pulls the head off and holds it up. Only you see it.
 final class HeadRip {
-    static final long SHOW = 10800;
+    private static final long GUN = 2000; // the AK-47 goes first
+    static final long SHOW = 10800 - 720 + GUN;
     private static final float RIP = 4800; // how long the pull itself takes, the anvil comes after
     private static final float HIT = 0.95F; // when the anvil reaches the body, in parts of RIP
     private static final float GATHER = 1.3F; // the parts fly back together
@@ -28,6 +29,8 @@ final class HeadRip {
     private static long clanged; // and of the last one the anvil landed on
     private static long rolled; // the train was heard
     private static long crashed; // and it hit
+    private static long firing; // the last kill that was shot at
+    private static int fired; // and how many shots you heard
 
     record Skin(Identifier texture, boolean slim) {}
 
@@ -44,7 +47,9 @@ final class HeadRip {
 
     // a goat scream and later the anvil, once for every kill
     static void sound(long start, long now) {
-        float age = (now - start) / RIP;
+        shots(start, now - start);
+        if (now - start < GUN) return;
+        float age = (now - start - GUN) / RIP + 0.15F;
         trainSound(start, age);
         if (start != screamed && age >= 0.28F && age <= 0.45F) {
             screamed = start;
@@ -54,6 +59,17 @@ final class HeadRip {
             clanged = start;
             play(SimpleSoundInstance.forUI(SoundEvents.ANVIL_LAND, 0.9F));
             play(SimpleSoundInstance.forUI(SoundEvents.GENERIC_EXPLODE, 1.0F));
+        }
+    }
+
+    private static void shots(long start, long ms) {
+        if (start != firing) {
+            firing = start;
+            fired = 0;
+        }
+        if (ms >= 500 && ms < 1700 && fired <= (ms - 500) / 100) {
+            fired = (int) ((ms - 500) / 100) + 1;
+            play(SimpleSoundInstance.forUI(SoundEvents.GENERIC_EXPLODE, 1.9F));
         }
     }
 
@@ -92,16 +108,21 @@ final class HeadRip {
     static void render(LevelRenderContext context, Vec3 at, float part, Vec3 sideways, Skin theirs) {
         var me = Minecraft.getInstance().player;
         if (me == null || part >= 1) return;
-        float end = SHOW / RIP;
-        float age = part * (SHOW / RIP); // 1 is the moment the pull is over
+        float end = (SHOW - GUN) / RIP + 0.15F;
+        float ms = part * SHOW;
+        float age = (ms - GUN) / RIP + 0.15F; // 1 is the moment the pull is over
         Skin mine = skin(me);
         double size = Opt.factor("Kill Head Rip", "size");
         double px = 0.9375 / 16 * size; // one skin pixel in blocks
-        float fade = Math.max(0, Math.min(1, Math.min(age * 14, (end - age) * 6)))
+        float fade = Math.max(0, Math.min(1, Math.min(ms / 340, (end - age) * 6)))
                 * Opt.factor("Kill Head Rip", "opacity");
         int tint = Opt.fade(0xFFFFFFFF, fade);
+        if (ms < GUN) {
+            shooting(context, at, sideways, theirs, mine, px, fade, ms);
+            return;
+        }
 
-        double rise = ease(age / 0.17), reach = ease((age - 0.17) / 0.11), yank = ease((age - 0.45) / 0.31);
+        double rise = 1, reach = ease((age - 0.17) / 0.11), yank = ease((age - 0.45) / 0.31);
         boolean screaming = age > 0.28F && age < 0.45F;
         double fall = Math.max(0, Math.min(1, (age - 0.83) / (HIT - 0.83)));
         double drop = ease((age - HIT) / 0.03); // the anvil goes through to the ground
@@ -177,6 +198,15 @@ final class HeadRip {
                 (matrix, out) -> {
             shadow(matrix, out, you.feet(), 7 * px, fade);
             shadow(matrix, out, at, (7 + 4 * fall) * px, fade);
+            pool(matrix, out, at, px, 9 + Math.max(0, age - 0.45) * 22, fade * (age < GATHER ? 1 : 0.6F));
+            if (age > 0.45F && age < HIT) {
+                spray(matrix, out, them.at(0, 24.5, 0), UP, px, age * 9, 70, fade);
+            }
+            if (age >= HIT && age < HIT + 0.2F) {
+                for (int side = -1; side <= 1; side++) {
+                    spray(matrix, out, at.add(UP.scale(4 * px)), sideways.scale(side), px, (age - HIT) * 5 + side, 90, fade);
+                }
+            }
             if (screaming) scream(matrix, out, you, headFront, age, fade);
             if (age > 0.45F && age < HIT) cheese(matrix, out, them, head, age, yellow);
             if (age > TRAIN) chunks(matrix, out, at, sideways, depth, px, (age - TRAIN) * RIP / 1000, fade);
@@ -185,6 +215,131 @@ final class HeadRip {
                 explosion(matrix, out, at, px, (age - HIT) * RIP / 1000, fade);
             }
         });
+    }
+
+    // your copy walks up with an AK-47 and empties it into their skin
+    private static void shooting(LevelRenderContext context, Vec3 at, Vec3 sideways, Skin theirs, Skin mine,
+            double px, float fade, float ms) {
+        int tint = Opt.fade(0xFFFFFFFF, fade);
+        double up = ease(ms / 450.0); // their skin gets up
+        double walk = ease((ms - 1700) / 300.0); // then you step in for the head
+        boolean firing = ms >= 500 && ms < 1700;
+        int shot = firing ? (int) ((ms - 500) / 100) : ms < 500 ? -1 : 11;
+        double kick = firing ? Math.max(0, 1 - ((ms - 500) % 100) / 70.0) : 0;
+        Frame them = Frame.of(at.add(sideways.scale(kick * 1.6 * px)), sideways.scale(-1), px,
+                Math.toRadians(88) * (1 - up) + kick * 0.16);
+        Frame you = Frame.of(at.subtract(sideways.scale((40 - 30 * walk) * px)), sideways, px, -kick * 0.05);
+        double aim = Math.toRadians(90) * Math.min(1, ms / 350.0) * (1 - walk);
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(),
+                RenderTypes.entityTranslucent(theirs.texture()), (matrix, out) -> {
+            body(matrix, out, them, theirs.slim(), 0, 0, tint);
+            head(matrix, out, them.at(0, 28, 0), them.front(), them.turn(0, 1), px, tint);
+        });
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(),
+                RenderTypes.entityTranslucent(mine.texture()), (matrix, out) -> {
+            body(matrix, out, you, mine.slim(), aim, walk > 0 && walk < 1 ? Math.sin(walk * Math.PI * 4) * 0.55 : 0,
+                    tint);
+            head(matrix, out, you.at(0, 28, 0), you.front(), UP, px, tint);
+        });
+
+        Vec3 forward = you.front(), side = you.right();
+        double back = -kick * 1.2;
+        if (walk < 0.4) { // the AK-47: along, up, half length, half height, half width
+            Blocks3D gun = new Blocks3D(px);
+            double[][] parts = {{7, 20.2, 3.5, 1.7, 0.9}, {14, 21.6, 5, 1.4, 1.1}, {20.5, 21.3, 2.8, 1.2, 1.2},
+                {27.5, 21.9, 4.5, 0.45, 0.45}, {24, 23, 3.5, 0.35, 0.35}, {31, 23, 0.4, 1.1, 0.3},
+                {15, 18.6, 1.3, 2, 0.8}, {16.2, 16.2, 1.4, 1.4, 0.8}, {17.8, 14.4, 1.4, 1, 0.8},
+                {10.5, 19, 0.9, 1.6, 0.7}};
+            String[] looks = {"spruce_planks", "black_concrete", "spruce_planks", "iron_block", "iron_block",
+                "black_concrete", "black_concrete", "black_concrete", "black_concrete", "spruce_planks"};
+            for (int i = 0; i < parts.length; i++) {
+                double[] p = parts[i];
+                gun.box(you.at(p[0] + back, p[1], 1), forward.scale(p[2] * px), UP.scale(p[3] * px),
+                        side.scale(p[4] * px), looks[i]);
+            }
+            if (firing) { // empty shells flying out
+                for (int i = 0; i <= shot; i++) {
+                    double t = (ms - 500 - i * 100) / 1000.0;
+                    if (t > 0.45) continue;
+                    gun.box(you.at(14 - 12 * t, 23 + 45 * t - 150 * t * t, 2 + 40 * t),
+                            forward.scale(0.9 * px), UP.scale(0.45 * px), side.scale(0.45 * px), "gold_block");
+                }
+            }
+            gun.submit(context, fade);
+        }
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(),
+                (matrix, out) -> {
+            shadow(matrix, out, you.feet(), 7 * px, fade);
+            shadow(matrix, out, at, 7 * px, fade);
+            if (shot < 0) return;
+            Vec3 muzzle = you.at(32.5 + back, 21.9, 1);
+            if (kick > 0.45) { // muzzle flash
+                for (int ray = 0; ray < 8; ray++) {
+                    double a = ray * Math.PI / 4 + shot;
+                    Vec3 out1 = UP.scale(Math.cos(a)).add(side.scale(Math.sin(a)));
+                    plain(matrix, out, muzzle.add(forward.scale(2.5 * px)).add(out1.scale(2 * px)),
+                            out1.scale(2.2 * px), forward.scale(0.9 * px),
+                            Opt.fade(ray % 2 == 0 ? 0xFFFFF2A8 : 0xFFFF9A1F, fade));
+                }
+                Vec3 end = them.at(2.2, 12 + shot * 5 % 13, shot * 7 % 7 - 3);
+                Vec3 half = end.subtract(muzzle).scale(0.5);
+                plain(matrix, out, muzzle.add(half), half, UP.scale(0.22 * px), Opt.fade(0xFFFFE066, fade));
+            }
+            for (int i = 0; i <= Math.min(shot, 11); i++) {
+                double height = 12 + i * 5 % 13, sideAt = i * 7 % 7 - 3;
+                Vec3 hole = them.at(2.45, height, sideAt); // on the front of their body
+                plain(matrix, out, hole, them.right().scale(0.9 * px), them.turn(0, 0.9 * px),
+                        Opt.fade(0xFF8A0A12, fade));
+                plain(matrix, out, hole.add(them.front().scale(0.05 * px)), them.right().scale(0.4 * px),
+                        them.turn(0, 0.4 * px), Opt.fade(0xFF1A0204, fade));
+                double t = (ms - 500 - i * 100) / 1000.0;
+                if (t >= 0 && t < 0.6) {
+                    spray(matrix, out, them.at(-2.5, height, sideAt), sideways, px, t * 1.6 + i, 30, fade);
+                }
+            }
+            pool(matrix, out, at, px, Math.min(9, Math.max(0, ms - 600) / 110.0), fade);
+        });
+    }
+
+    private static void head(PoseStack.Pose matrix, VertexConsumer out, Vec3 c, Vec3 front, Vec3 up, double px,
+            int tint) {
+        Vec3 right = new Vec3(-front.z, 0, front.x);
+        for (int layer = 0; layer < 2; layer++) {
+            double half = (4 + layer * 0.4) * px;
+            box(matrix, out, c, front.scale(half), up.scale(half), right.scale(half), layer * 32, 0, 8, 8, 8, tint);
+        }
+    }
+
+    // square red bits bursting out of a spot, like block particles; "time" keeps counting up
+    private static void spray(PoseStack.Pose matrix, VertexConsumer out, Vec3 from, Vec3 way, double px,
+            double time, int count, float fade) {
+        Vec3 across = new Vec3(-way.z, 0, way.x);
+        if (length(across) < 0.01) across = new Vec3(1, 0, 0);
+        Vec3 other = new Vec3(-across.z, 0, across.x);
+        for (int i = 0; i < count; i++) {
+            double life = ((time + i * 0.618) % 1 + 1) % 1;
+            double a = i * 2.39996, wide = (2 + i % 7) * life;
+            Vec3 c = from.add(way.scale((18 + i % 5 * 4) * life * px))
+                    .add(across.scale(Math.cos(a) * wide * px))
+                    .add(other.scale(Math.sin(a) * wide * px))
+                    .add(UP.scale((Math.sin(a) * 4 * life - 16 * life * life) * px));
+            double half = (0.35 + i % 3 * 0.3) * px * (1 - life * 0.5);
+            int color = Opt.fade(i % 3 == 0 ? 0xFF6E0710 : 0xFFD1101E, fade * (float) (1 - life * life));
+            plain(matrix, out, c, new Vec3(half, 0, 0), UP.scale(half), color);
+            plain(matrix, out, c, new Vec3(0, 0, half), UP.scale(half), color);
+        }
+    }
+
+    // a red puddle that grows under them
+    private static void pool(PoseStack.Pose matrix, VertexConsumer out, Vec3 feet, double px, double size,
+            float fade) {
+        if (size <= 0) return;
+        for (int i = 0; i < 26; i++) {
+            double a = i * 2.39996, far = Math.sqrt(i / 26.0) * Math.min(size, 24);
+            double half = (2 + i % 4) * Math.min(1, size / 9) * px;
+            plain(matrix, out, feet.add(new Vec3(Math.cos(a) * far * px, 0.02 + i * 0.0002, Math.sin(a) * far * px)),
+                    new Vec3(half, 0, 0), new Vec3(0, 0, half), Opt.fade(0xD87A0812, fade));
+        }
     }
 
     // a wide open mouth and "AAAH!" above your copy

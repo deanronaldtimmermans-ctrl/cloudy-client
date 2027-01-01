@@ -32,13 +32,14 @@ public final class Opt {
 
     static boolean isWidget(String name) {
         return switch (name) {
-            case "Totem HUD", "Info Box", "Watermark", "Module List", "Player Card", "Spotify Now Playing", "Spotify Lyrics", "Armor HUD",
+            case "FPS Display", "Totem HUD", "Info Box", "Watermark", "Module List", "Player Card", "Spotify Now Playing", "Spotify Lyrics", "Armor HUD",
                     "Keystrokes", "Server Address" -> true;
             default -> false;
         };
     }
 
     static boolean hasColor(String name) {
+        if (name.equals("Cool Swords") || name.equals("Player Nametags")) return false;
         if (isWidget(name) || isLine(name)) return true;
         if (name.endsWith("Warning") || name.equals("Break Reminder")) return true;
         if (name.equals("Wings") || name.equals("Cape") || name.equals("Cloak") || name.equals("China Hat")
@@ -81,6 +82,12 @@ public final class Opt {
             out.add(percent("size", "Size", 50, 200, 100));
             out.add(percent("thick", "Thickness", 25, 300, 100));
             out.add(new Setting("flip", "Other way (1 = yes)", 0, 1, 1, 0, ""));
+        } else if (name.equals("Player Nametags")) {
+            out.add(percent("size", "Size", 50, 200, 100));
+        } else if (name.equals("Cool Swords")) {
+            out.add(new Setting("style", "Style", 0, Swords.STYLES.length - 1, 1, 0, ""));
+        } else if (name.equals("Freelook")) {
+            out.add(new Setting("distance", "Camera distance", 2, 40, 1, 6, " blocks"));
         } else if (name.equals("Block Outline")) {
             out.add(OPACITY);
             out.add(new Setting("thick", "Thickness", 1, 12, 1, 3, ""));
@@ -150,6 +157,7 @@ public final class Opt {
             case "Custom Sky" -> Sky.STYLES;
             case "Wings" -> WingStyles.NAMES;
             case "Cape" -> Capes.STYLES;
+            case "Cool Swords" -> Swords.STYLES;
             default -> SwingBlock.STYLES;
         };
     }

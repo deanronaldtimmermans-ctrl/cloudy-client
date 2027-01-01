@@ -18,6 +18,7 @@ public final class AnchorShake {
     private static Vec3 boom;
     private static long started;
     private static double strength;
+    private static int ticks;
 
     static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -46,6 +47,7 @@ public final class AnchorShake {
                 }
                 return true;
             });
+            if ((ticks++ & 1) == 1) return;
             BlockPos.MutableBlockPos spot = new BlockPos.MutableBlockPos();
             for (int x = -RANGE; x <= RANGE; x++) {
                 for (int y = -5; y <= 5; y++) {

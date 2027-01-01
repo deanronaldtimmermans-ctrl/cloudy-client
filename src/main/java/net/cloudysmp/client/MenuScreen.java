@@ -31,7 +31,7 @@ public class MenuScreen extends Screen {
     }
 
     private int panelW() {
-        return page == Page.HOME ? Math.min(280, width - 12) : Math.min(420, width - 12);
+        return page == Page.HOME ? Math.min(280, width - 12) : Math.min(460, width - 12);
     }
 
     private int panelH() {
@@ -179,7 +179,8 @@ public class MenuScreen extends Screen {
 
         g.fill(0, 0, width, height, (int) (0x30 * open) << 24);
         int rise = Math.round((1 - open) * 14);
-        Theme.glass(g, x, y + rise, w, 172, 0x55101018, 0x55FFFFFF);
+        Theme.box(g, x - 1, y - 1 + rise, w + 2, 174, 0xFF34284F);
+        Theme.box(g, x, y + rise, w, 172, 0xF0121019);
 
         // title
         g.pose().pushMatrix();
@@ -199,8 +200,7 @@ public class MenuScreen extends Screen {
             glow[i] = Math.max(0, Math.min(1, glow[i] + (hover ? step : -step)));
             int tx = homeX(i), ty = homeY() + Math.round((1 - in) * 22 - glow[i] * 4) + rise;
             if (in <= 0) continue;
-            int tint = mix(0x30FFFFFF, (Theme.dark() & 0xFFFFFF) | 0x80000000, glow[i]);
-            Theme.glass(g, tx, ty, homeTileW(), 90, tint, mix(0x40FFFFFF, accent, glow[i]));
+            Theme.box(g, tx, ty, homeTileW(), 90, mix(0xFF1D1929, (Theme.dark() & 0xFFFFFF) | 0xFF000000, glow[i] * 0.55F));
             int scale = homeTileW() >= 60 ? 3 : 2;
             icon(g, ICONS[i], tx + homeTileW() / 2 - 11 * scale / 2, ty + 18, scale,
                     mix(0xFFEDE8F5, mix(accent, 0xFFFFFFFF, 0.55F), glow[i]));
@@ -248,17 +248,18 @@ public class MenuScreen extends Screen {
         int x = left(), y = top(), w = panelW(), h = panelH();
         int accent = Theme.light(), deep = Theme.dark();
         g.fill(0, 0, width, height, 0x28000000);
-        Theme.glass(g, x, y, w, h, 0x70101018, 0x55FFFFFF);
+        Theme.box(g, x - 1, y - 1, w + 2, h + 2, 0xFF34284F);
+        Theme.box(g, x, y, w, h, 0xF0121019);
 
         // header
-        Theme.glass(g, x + 8, y + 9, 24, 24, 0x30FFFFFF, 0x40FFFFFF);
+        Theme.box(g, x + 8, y + 9, 24, 24, 0xFF221D33);
         g.text(font, "<", x + 17, y + 17, 0xFFFFFFFF);
         String title = page == Page.MODELS ? "3D Models"
                 : page == Page.VISUALS ? "Visuals" : page == Page.SETTINGS ? "Settings" : "Themes";
         g.text(font, "\u00a7l" + title, x + 40, y + 11, 0xFFFFFFFF);
         g.text(font, page == Page.THEMES ? "Pick a color" : "BlxnK client", x + 40, y + 23, 0xFF8E8E96);
-        if (search.visible) Theme.glass(g, x + w - 112, y + 11, 104, 22, 0x60000000, 0x40FFFFFF);
-        g.fill(x + 8, y + TOP - 4, x + w - 8, y + TOP - 3, 0x30FFFFFF);
+        if (search.visible) Theme.box(g, x + w - 112, y + 11, 104, 22, 0xFF1D1929);
+        g.fill(x + 8, y + TOP - 4, x + w - 8, y + TOP - 3, 0xFF2B2440);
 
         // tabs on the left
         String[] tabs = tabs();
@@ -267,7 +268,7 @@ public class MenuScreen extends Screen {
             boolean chosen = query.isEmpty() && i == tab;
             boolean hover = inside(mouseX, mouseY, x + 8, ty, SIDE - 14, 20);
             if (chosen) soft(g, x + 8, ty, SIDE - 14, 20, accent, deep);
-            else if (hover) Theme.glass(g, x + 8, ty, SIDE - 14, 20, 0x30FFFFFF, 0x30FFFFFF);
+            else if (hover) Theme.box(g, x + 8, ty, SIDE - 14, 20, 0xFF221D33);
             g.text(font, tabs[i], x + 15, ty + 6, chosen ? 0xFFFFFFFF : 0xFFB4B4BE);
         }
 
@@ -286,8 +287,8 @@ public class MenuScreen extends Screen {
             boolean theme = page == Page.THEMES;
             boolean active = theme ? Settings.get("theme", "Purple").equals(name) : Settings.on(name);
             boolean hover = inside(mouseX, mouseY, cx, cy, cw, STEP - 4);
-            Theme.glass(g, cx, cy, cw, STEP - 4, hover ? 0x40FFFFFF : active ? 0x38FFFFFF : 0x1CFFFFFF,
-                    active ? accent : 0x2CFFFFFF);
+            Theme.box(g, cx, cy, cw, STEP - 4, hover ? 0xFF2A2440 : active ? 0xFF221C34 : 0xFF191622);
+            if (active) g.fill(cx, cy + 7, cx + 2, cy + STEP - 11, accent);
             g.text(font, font.plainSubstrByWidth("\u00a7l" + name, cw - 26), cx + 9, cy + 7,
                     theme ? Theme.light(i) : 0xFFFFFFFF);
             String below = theme ? (active ? "Selected" : "Click to use") : Descriptions.TEXT.get(name);

@@ -1,12 +1,14 @@
 package net.cloudysmp.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 // the small window that opens when you right click something
 final class OptionPanel {
-    private static final int W = 164;
+    private static final int W = 176;
+    private boolean listening; // waiting for the new freelook key
     final String name;
     private final boolean canToggle;
     private final Runnable extraReset;
@@ -27,6 +29,7 @@ final class OptionPanel {
         int h = 22;
         if (canToggle) h += 18;
         h += settings.size() * 24;
+        if (name.equals("Freelook")) h += 22;
         if (Opt.hasColor(name)) h += 28;
         if (settings.isEmpty() && !Opt.hasColor(name)) h += 14;
         return h + 22;
@@ -35,7 +38,12 @@ final class OptionPanel {
     void draw(GuiGraphicsExtractor g, Font font, int mouseX, int mouseY) {
         if (held != null) slide(mouseX);
         int h = height();
-        Theme.glass(g, x, y, W, h, 0xF8101016, Theme.light());
+        // its own layer, so no text from the menu behind it shines through
+        g.nextStratum();
+        g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x66000000);
+        Theme.box(g, x - 1, y - 1, W + 2, h + 2, 0xFF3A2D5C);
+        Theme.box(g, x, y, W, h, 0xFF14111D);
+        g.fill(x + 8, y + 18, x + W - 8, y + 19, 0xFF2B2440);
         g.text(font, font.plainSubstrByWidth("\u00a7l" + name, W - 24), x + 8, y + 7, 0xFFFFFFFF);
         g.text(font, "x", x + W - 13, y + 7, 0xFF9A9AA2);
         int row = y + 22;
@@ -54,10 +62,17 @@ final class OptionPanel {
             g.text(font, shown, x + W - 8 - font.width(shown), row, 0xFFFFFFFF);
             int bar = W - 16;
             int fill = bar * (value - s.min()) / Math.max(1, s.max() - s.min());
-            g.fill(x + 8, row + 13, x + 8 + bar, row + 16, 0xFF2A2A32);
-            g.fill(x + 8, row + 13, x + 8 + fill, row + 16, Theme.light());
+            Theme.box(g, x + 8, row + 12, bar, 4, 0xFF2A2440);
+            g.fill(x + 9, row + 12, x + 8 + fill, row + 16, Theme.light());
             Theme.box(g, x + 5 + fill, row + 10, 7, 9, 0xFFF0F0F4);
             row += 24;
+        }
+        if (name.equals("Freelook")) {
+            if (listening) listen();
+            Theme.box(g, x + 8, row, W - 16, 17, listening ? Theme.dark() : 0xFF221D33);
+            String label = listening ? "Press a key..." : "Key: " + Freelook.keyName(Freelook.key()) + "  (change)";
+            g.text(font, label, x + W / 2 - font.width(label) / 2, row + 5, 0xFFFFFFFF);
+            row += 22;
         }
         if (Opt.hasColor(name)) {
             int chosen = Opt.colorIndex(name);
@@ -75,8 +90,21 @@ final class OptionPanel {
             row += 14;
         }
         boolean hover = mouseX >= x + 8 && mouseX < x + W - 8 && mouseY >= row + 2 && mouseY < row + 17;
-        Theme.box(g, x + 8, row + 2, W - 16, 15, hover ? 0xFF2E2E36 : 0xFF1A1A20);
+        Theme.box(g, x + 8, row + 2, W - 16, 15, hover ? Theme.dark() : 0xFF221D33);
         g.text(font, "Reset", x + W / 2 - font.width("Reset") / 2, row + 6, 0xFFFFFFFF);
+    }
+
+    private void listen() {
+        if (InputConstants.isKeyDown(41)) { // Escape
+            listening = false;
+            return;
+        }
+        for (int code = 4; code <= 230; code++) {
+            if (!InputConstants.isKeyDown(code)) continue;
+            Settings.set("freelook.key", String.valueOf(code));
+            listening = false;
+            return;
+        }
     }
 
     private void slide(double mouseX) {
@@ -103,6 +131,10 @@ final class OptionPanel {
                 slide(mx);
             }
             row += 24;
+        }
+        if (name.equals("Freelook")) {
+            if (my >= row && my < row + 17) listening = true;
+            row += 22;
         }
         if (Opt.hasColor(name)) {
             if (my >= row + 10 && my < row + 26) {

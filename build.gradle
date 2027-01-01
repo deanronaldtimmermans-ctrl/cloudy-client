@@ -1,5 +1,5 @@
 plugins { id 'net.fabricmc.fabric-loom' version '1.19.3' }
-version = '3.2.0'
+version = '3.5.0'
 group = 'net.cloudysmp'
 dependencies {
     minecraft 'com.mojang:minecraft:26.3'
@@ -8,4 +8,8 @@ dependencies {
 }
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }
+}
+// the sword skins travel in one zip, so the whole src folder stays easy to upload
+processResources {
+    from(zipTree("src/swords.zip"))
 }
