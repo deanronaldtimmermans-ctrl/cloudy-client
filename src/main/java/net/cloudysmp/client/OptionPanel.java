@@ -95,12 +95,12 @@ final class OptionPanel {
     }
 
     private void listen() {
-        if (Keys.down(256)) { // Escape
+        if (KeyState.down(256)) { // Escape
             listening = false;
             return;
         }
         for (int code = 32; code <= 348; code++) {
-            if (!Keys.real(code) || !Keys.down(code)) continue;
+            if (!KeyState.real(code) || !KeyState.down(code)) continue;
             Settings.set("freelook.key", String.valueOf(code));
             listening = false;
             return;

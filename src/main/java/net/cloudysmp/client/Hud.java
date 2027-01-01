@@ -360,7 +360,7 @@ public final class Hud {
                 Theme.box(g, x + 1, y + 1, 97, 69, shade(0xF0181820));
             }
             for (Object[] key : LAYOUT) {
-                boolean down = playing && Keys.down((Integer) key[1]);
+                boolean down = playing && KeyState.down((Integer) key[1]);
                 cap(g, mc, (String) key[0], x + 3 + (Integer) key[2], y + 3 + (Integer) key[3] * 13,
                         (Integer) key[4], down);
             }

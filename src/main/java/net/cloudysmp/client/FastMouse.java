@@ -24,7 +24,7 @@ final class FastMouse {
     private static void sweep(AbstractContainerScreen<?> screen, int mouseX, int mouseY) {
         if (!Settings.on("Fast Mouse")) return;
         Minecraft mc = Minecraft.getInstance();
-        boolean shift = Keys.down(340) || Keys.down(344);
+        boolean shift = KeyState.down(340) || KeyState.down(344);
         if (!shift || !leftDown(mc) || !screen.getMenu().getCarried().isEmpty()) {
             last = null;
             return;

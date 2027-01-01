@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 
 // is a key held right now? (GLFW key codes)
-final class Keys {
+final class KeyState {
     static boolean down(int code) {
         return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), code);
     }

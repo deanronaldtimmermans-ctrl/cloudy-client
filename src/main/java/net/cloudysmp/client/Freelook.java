@@ -14,7 +14,7 @@ public final class Freelook {
     static int key() {
         try {
             int code = Integer.parseInt(Settings.get("freelook.key", "75")); // K
-            return Keys.real(code) ? code : 75;
+            return KeyState.real(code) ? code : 75;
         } catch (NumberFormatException e) {
             return 75;
         }
@@ -42,7 +42,7 @@ public final class Freelook {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             var p = mc.player;
             boolean want = p != null && mc.screen == null && Settings.on("Freelook")
-                    && Keys.down(key());
+                    && KeyState.down(key());
             if (want == active) return;
             if (want) {
                 yaw = p.getViewYRot(1.0F);

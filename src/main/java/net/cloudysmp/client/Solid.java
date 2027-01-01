@@ -8,7 +8,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.LightTexture;
 
 /*
  * Collects the corners of your cosmetics, then draws them. Solid ones are drawn before the water,
@@ -51,7 +51,7 @@ final class Solid {
 
     private static void vertex(PoseStack.Pose matrix, VertexConsumer out, Corner c) {
         out.addVertex(matrix, c.x(), c.y(), c.z()).setColor(c.color() | 0xFF000000).setUv(0.5F, 0.5F)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
                 .setNormal(matrix, 0, 1, 0);
     }
 }
