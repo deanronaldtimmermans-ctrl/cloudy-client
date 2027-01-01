@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "cloudyclient",
+  "version": "3.6.0",
+  "name": "BlxnK Client",
+  "description": "Visual client menu",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "net.cloudysmp.client.CloudyClient"
+    ]
+  },
+  "mixins": [
+    "cloudyclient.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~1.21.11",
+    "fabric-api": "*",
+    "java": ">=21"
+  }
+}
