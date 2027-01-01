@@ -34,12 +34,7 @@ final class SwingBlock {
     }
 
     private static double fieldOfView(Minecraft mc) {
-        try {
-            Object option = mc.options.getClass().getMethod("fov").invoke(mc.options);
-            return ((Number) option.getClass().getMethod("get").invoke(option)).doubleValue();
-        } catch (ReflectiveOperationException missing) {
-            return 70;
-        }
+        return mc.options.fov().get();
     }
 
     // a flat sheet just in front of your eyes; x and y go from -1 to 1 across your screen

@@ -1,5 +1,6 @@
 package net.cloudysmp.client;
 
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.awt.Font;
@@ -50,20 +51,15 @@ public final class Nametags {
         if (!(entity instanceof Player other)) return;
         Minecraft mc = Minecraft.getInstance();
         if (!Settings.on("Player Nametags") || mc.player == null || other == mc.player) return;
-        try {
-            var nameField = state.getClass().getField("nameTag");
-            Object name = nameField.get(state);
-            if (name == null || other.isCrouching() || other.isInvisible() || !mc.player.hasLineOfSight(other)) {
-                TAGS.remove(other);
-                return;
-            }
-            var belowField = state.getClass().getField("scoreText");
-            TAGS.put(other, new Tag((Component) name, (Component) belowField.get(state), System.currentTimeMillis()));
-            nameField.set(state, null);
-            belowField.set(state, null);
-        } catch (ReflectiveOperationException | ClassCastException missing) {
-            // keep the normal nametag
+        if (!(state instanceof AvatarRenderState drawn)) return;
+        Component name = drawn.nameTag;
+        if (name == null || other.isCrouching() || other.isInvisible() || !mc.player.hasLineOfSight(other)) {
+            TAGS.remove(other);
+            return;
         }
+        TAGS.put(other, new Tag(name, drawn.scoreText, System.currentTimeMillis()));
+        drawn.nameTag = null;
+        drawn.scoreText = null;
     }
 
     // drawn in the world itself, so a tag stays right above its head however you move or look

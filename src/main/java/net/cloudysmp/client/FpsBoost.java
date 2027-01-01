@@ -1,44 +1,43 @@
 package net.cloudysmp.client;
 
+import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.client.Options;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.CloudStatus;
+import java.util.function.Function;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 
-/*
- * Turns the expensive video settings down and puts yours back when you switch it off.
- * Looked up by name, so a renamed setting is skipped and never stops the build.
- */
+// turns the expensive video settings down and puts yours back when you switch it off
 final class FpsBoost {
-    private static final String[][] LOW = {{"particles", "MINIMAL"}, {"cloudStatus", "OFF"},
-        {"entityShadows", "false"}, {"biomeBlendRadius", "0"}, {"entityDistanceScaling", "0.75"}};
-
     static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean want = Settings.on("FPS Boost");
             if (want == Settings.get("fps.active", "no").equals("yes")) return;
-            for (String[] option : LOW) change(mc, option[0], option[1], want);
+            Options o = mc.options;
+            change(o.particles(), "particles", ParticleStatus.MINIMAL, ParticleStatus::valueOf, want);
+            change(o.cloudStatus(), "cloudStatus", CloudStatus.OFF, CloudStatus::valueOf, want);
+            change(o.entityShadows(), "entityShadows", false, Boolean::valueOf, want);
+            change(o.biomeBlendRadius(), "biomeBlendRadius", 0, Integer::valueOf, want);
+            change(o.entityDistanceScaling(), "entityDistanceScaling", 0.75, Double::valueOf, want);
             Settings.set("fps.active", want ? "yes" : "no");
         });
     }
 
-    private static void change(Minecraft mc, String name, String low, boolean on) {
+    private static <T> void change(OptionInstance<T> option, String name, T low, Function<String, T> read,
+            boolean on) {
+        if (on) {
+            T now = option.get();
+            Settings.set("fps." + name, now instanceof Enum<?> e ? e.name() : String.valueOf(now));
+            option.set(low);
+            return;
+        }
+        String saved = Settings.get("fps." + name, null);
+        if (saved == null) return;
         try {
-            Object option = mc.options.getClass().getMethod(name).invoke(mc.options);
-            Object now = option.getClass().getMethod("get").invoke(option);
-            String wanted = low;
-            if (on) Settings.set("fps." + name, now instanceof Enum<?> e ? e.name() : String.valueOf(now));
-            else wanted = Settings.get("fps." + name, null);
-            if (wanted == null) return;
-            Object value = null;
-            if (now instanceof Enum<?> e) {
-                for (Object kind : e.getDeclaringClass().getEnumConstants()) {
-                    if (((Enum<?>) kind).name().equals(wanted)) value = kind;
-                }
-            } else if (now instanceof Boolean) value = Boolean.valueOf(wanted);
-            else if (now instanceof Integer) value = Integer.valueOf(wanted);
-            else if (now instanceof Double) value = Double.valueOf(wanted);
-            if (value != null) option.getClass().getMethod("set", Object.class).invoke(option, value);
-        } catch (ReflectiveOperationException | RuntimeException skipped) {
-            skipped.printStackTrace();
+            option.set(read.apply(saved));
+        } catch (IllegalArgumentException damaged) {
+            damaged.printStackTrace();
         }
     }
 }

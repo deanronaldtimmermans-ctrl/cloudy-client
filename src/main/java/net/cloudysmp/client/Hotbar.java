@@ -50,17 +50,11 @@ final class Hotbar {
     private static String[] keys(Minecraft mc) {
         if (System.currentTimeMillis() - read < 1000) return keys;
         read = System.currentTimeMillis();
-        try {
-            Object[] binds = (Object[]) mc.options.getClass().getField("keyHotbarSlots").get(mc.options);
-            String[] out = new String[9];
-            for (int i = 0; i < 9; i++) {
-                Object text = binds[i].getClass().getMethod("getTranslatedKeyMessage").invoke(binds[i]);
-                out[i] = shorten((String) text.getClass().getMethod("getString").invoke(text));
-            }
-            keys = out;
-        } catch (ReflectiveOperationException | RuntimeException missing) {
-            // keep the list above
+        String[] out = new String[9];
+        for (int i = 0; i < 9; i++) {
+            out[i] = shorten(mc.options.keyHotbarSlots[i].getTranslatedKeyMessage().getString());
         }
+        keys = out;
         return keys;
     }
 

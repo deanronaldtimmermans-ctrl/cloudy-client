@@ -1,5 +1,6 @@
 package net.cloudysmp.client;
 
+import net.minecraft.client.CameraType;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -48,27 +49,12 @@ public final class Freelook {
                 yaw = p.getViewYRot(1.0F);
                 pitch = p.getViewXRot(1.0F);
                 before = mc.options.getCameraType();
-                camera(mc, "THIRD_PERSON_BACK");
+                mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             } else if (before != null) {
-                camera(mc, ((Enum<?>) before).name());
+                mc.options.setCameraType((CameraType) before);
             }
             active = want;
         });
-    }
-
-    // looked up by name, so it can never stop the build
-    private static void camera(Minecraft mc, String wanted) {
-        try {
-            Class<?> type = ((Enum<?>) before).getDeclaringClass();
-            for (Object kind : type.getEnumConstants()) {
-                if (((Enum<?>) kind).name().equals(wanted)) {
-                    mc.options.getClass().getMethod("setCameraType", type).invoke(mc.options, kind);
-                    return;
-                }
-            }
-        } catch (ReflectiveOperationException missing) {
-            missing.printStackTrace();
-        }
     }
 
     // mouse movement turns the camera instead of you

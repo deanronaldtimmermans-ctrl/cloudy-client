@@ -1,6 +1,7 @@
 package net.cloudysmp.client;
 
-import java.lang.reflect.Method;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.cloudysmp.client.mixin.ContainerAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
@@ -14,7 +15,7 @@ final class FastMouse {
     static void register() {
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (!(screen instanceof AbstractContainerScreen<?> container)) return;
-            if (screen.getClass().getSimpleName().startsWith("Creative")) return;
+            if (screen instanceof CreativeModeInventoryScreen) return;
             last = null;
             ScreenEvents.beforeRender(screen).register((s, g, mouseX, mouseY, delta) ->
                     sweep(container, mouseX, mouseY));
@@ -40,32 +41,11 @@ final class FastMouse {
     }
 
     private static boolean leftDown(Minecraft mc) {
-        try {
-            Object mouse = mc.getClass().getField("mouseHandler").get(mc);
-            return (Boolean) mouse.getClass().getMethod("isLeftPressed").invoke(mouse);
-        } catch (ReflectiveOperationException missing) {
-            return false;
-        }
+        return mc.mouseHandler.isLeftPressed();
     }
 
-    // the same as a shift click; looked up by name, so it can never stop the build
+    // the same as a shift click
     private static void quickMove(Minecraft mc, int menu, int slot) {
-        try {
-            Object game = mc.getClass().getField("gameMode").get(mc);
-            for (Method method : game.getClass().getMethods()) {
-                String name = method.getName();
-                if (!name.equals("handleContainerInput") && !name.equals("handleInventoryMouseClick")) continue;
-                Class<?>[] types = method.getParameterTypes();
-                if (types.length != 5 || !types[3].isEnum()) continue;
-                for (Object kind : types[3].getEnumConstants()) {
-                    if (((Enum<?>) kind).name().equals("QUICK_MOVE")) {
-                        method.invoke(game, menu, slot, 0, kind, mc.player);
-                        return;
-                    }
-                }
-            }
-        } catch (ReflectiveOperationException | RuntimeException failed) {
-            failed.printStackTrace();
-        }
+        if (mc.gameMode != null) mc.gameMode.handleInventoryMouseClick(menu, slot, 0, ClickType.QUICK_MOVE, mc.player);
     }
 }

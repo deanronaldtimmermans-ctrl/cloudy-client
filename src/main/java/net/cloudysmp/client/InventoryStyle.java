@@ -1,5 +1,9 @@
 package net.cloudysmp.client;
 
+import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
+import net.minecraft.client.gui.screens.inventory.CraftingScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.cloudysmp.client.mixin.ContainerAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.GuiGraphics;
@@ -31,11 +35,8 @@ final class InventoryStyle {
 
     // your inventory, chests (also /shop, /ah and /orders), the crafting table and shulker boxes
     static boolean styled(Object screen) {
-        if (screen == null) return false;
-        return switch (screen.getClass().getSimpleName()) {
-            case "InventoryScreen", "ContainerScreen", "CraftingScreen", "ShulkerBoxScreen" -> true;
-            default -> false;
-        };
+        return screen instanceof InventoryScreen || screen instanceof ContainerScreen
+                || screen instanceof CraftingScreen || screen instanceof ShulkerBoxScreen;
     }
 
     // for chests and tables: a panel as big as their slots
@@ -49,7 +50,7 @@ final class InventoryStyle {
         // light strips behind the dark titles, so you can read them
         Theme.box(g, x + 5, y + 4, 166, 12, 0xFFCBB8F0);
         Theme.box(g, x + 5, y + height - 96, 166, 12, 0xFFCBB8F0);
-        if (screen.getClass().getSimpleName().equals("CraftingScreen")) {
+        if (screen instanceof CraftingScreen) {
             g.fill(x + 92, y + 41, x + 106, y + 44, rim);
             g.fill(x + 106, y + 38, x + 108, y + 47, rim);
             g.fill(x + 108, y + 40, x + 110, y + 45, rim);
@@ -57,7 +58,7 @@ final class InventoryStyle {
     }
 
     private static void draw(GuiGraphics g, AbstractContainerScreen<?> screen, int x, int y) {
-        if (!screen.getClass().getSimpleName().equals("InventoryScreen")) {
+        if (!(screen instanceof InventoryScreen)) {
             plain(g, screen, x, y);
             return;
         }
