@@ -32,7 +32,7 @@ jobs:
           mkdir -p /tmp/ci
           cp build.log /tmp/ci/build.log || true
           echo "${{ github.sha }}" > /tmp/ci/commit.txt
-          unzip -p build/libs/blxnk-client-*.jar '*refmap.json' > /tmp/ci/refmap.json || true
+          (cd build/libs && unzip -qo blxnk-client-3.6.0.jar -d /tmp/jar && javap -v -p /tmp/jar/net/cloudysmp/client/mixin/*.class | grep -A12 'RuntimeVisible\|RuntimeInvisible' > /tmp/ci/refmap.json; ls /tmp/jar /tmp/jar/assets/cloudyclient >> /tmp/ci/refmap.json) || true
           # only the 1.21.11 game jar with readable names (the cache can hold other versions)
           JARS=$(find "$HOME/.gradle" .gradle -name '*.jar' -path '*loom.mappings*1_21_11*' -name '*minecraft*' 2>/dev/null | grep -v sources)
           CP=$(echo "$JARS" | tr '\n' ':')
